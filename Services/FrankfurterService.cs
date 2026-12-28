@@ -1,3 +1,4 @@
+using System.Globalization;
 using CurrencyConverter.Models;
 
 namespace CurrencyConverter.Services;
@@ -21,7 +22,9 @@ public class FrankfurterService
     {
         var data = await HttpJson.GetAsync<HistoryResponse>(
             _http,
-            $"{start:yyyy-MM-dd}..{end:yyyy-MM-dd}?base={Uri.EscapeDataString(home)}&symbols={Uri.EscapeDataString(symbol)}",
+            // Invariant: a Thai or Persian device would otherwise write the year as 2569 or 1405.
+            string.Create(CultureInfo.InvariantCulture,
+                $"{start:yyyy-MM-dd}..{end:yyyy-MM-dd}?base={Uri.EscapeDataString(home)}&symbols={Uri.EscapeDataString(symbol)}"),
             ct);
 
         // Drop days the feed did not quote rather than substituting 0 — a fabricated zero would

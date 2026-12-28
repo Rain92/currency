@@ -18,7 +18,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="AppTitle" xml:space="preserve">
-    <value>Währung</value>
+    <value>Währungen</value>
   </data>
   <data name="Edit" xml:space="preserve">
     <value>Bearbeiten</value>
@@ -36,7 +36,7 @@
     <value>Basis</value>
   </data>
   <data name="TapToSetHome" xml:space="preserve">
-    <value>Antippen als Basis</value>
+    <value>Als Basis festlegen</value>
   </data>
   <data name="NoRatePublished" xml:space="preserve">
     <value>Kein Kurs veröffentlicht</value>
@@ -49,9 +49,6 @@
   </data>
   <data name="Retry" xml:space="preserve">
     <value>Erneut versuchen</value>
-  </data>
-  <data name="OfflineSavedRates" xml:space="preserve">
-    <value>Offline — gespeicherte Kurse werden angezeigt.</value>
   </data>
   <data name="RatesStamp" xml:space="preserve">
     <value>Kurse {0}</value>
@@ -143,9 +140,6 @@
   <data name="ErrNoHistoryForCurrency" xml:space="preserve">
     <value>Für diese Währung ist kein Verlauf verfügbar.</value>
   </data>
-  <data name="ErrCannotPrice" xml:space="preserve">
-    <value>Der Kursdienst konnte diese Währung nicht bewerten.</value>
-  </data>
   <data name="ErrNoRates" xml:space="preserve">
     <value>Der Kursdienst hat keine Kurse geliefert.</value>
   </data>
@@ -187,5 +181,35 @@
   </data>
   <data name="KeypadInvalid" xml:space="preserve">
     <value>kein gültiger Betrag</value>
+  </data>
+  <data name="LanguageCode" xml:space="preserve">
+    <value>de</value>
+  </data>
+  <data name="DateFormat" xml:space="preserve">
+    <value>d. MMM yyyy</value>
+  </data>
+  <data name="DayMonthFormat" xml:space="preserve">
+    <value>d. MMM</value>
+  </data>
+  <data name="RangeMonths" xml:space="preserve">
+    <value>{0}M</value>
+  </data>
+  <data name="RangeYears" xml:space="preserve">
+    <value>{0}J</value>
+  </data>
+  <data name="RangeMax" xml:space="preserve">
+    <value>MAX</value>
+  </data>
+  <data name="RateNotLoaded" xml:space="preserve">
+    <value>Kurs noch nicht geladen</value>
+  </data>
+  <data name="ShowingSavedRates" xml:space="preserve">
+    <value>{0} Gespeicherte Kurse werden angezeigt.</value>
+  </data>
+  <data name="UnhandledError" xml:space="preserve">
+    <value>Etwas ist schiefgelaufen.</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Neu laden</value>
   </data>
 </root>

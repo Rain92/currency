@@ -12,9 +12,11 @@
 
         <div class="search">
             <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-search" /></svg>
+            @* @bind, not value plus @oninput: that would write each letter back into the field a moment
+               later, and swallow the ones typed in between. *@
             <input class="search-input" type="search" inputmode="search" autocomplete="off"
                    placeholder="@AppStrings.SearchPlaceholder" aria-label="@AppStrings.SearchLabel"
-                   @ref="searchBox" value="@query" @oninput="HandleQuery" />
+                   @ref="searchBox" @bind="query" @bind:event="oninput" />
             @if (!string.IsNullOrEmpty(query))
             {
                 <button type="button" class="search-clear" @onclick="ClearQuery" aria-label="@AppStrings.ClearSearch">

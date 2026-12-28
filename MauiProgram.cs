@@ -18,7 +18,9 @@ public static class MauiProgram
 		builder.Services.AddMauiBlazorWebView();
 
 		// App services
-		builder.Services.AddSingleton<PreferencesStorage>();
+		builder.Services.AddSingleton(new PreferencesStorage(Preferences.Default));
+		builder.Services.AddSingleton<BackNavigation>();
+
 		// A mobile-appropriate timeout: the 100 s default leaves the UI stuck on "Loading rates…"
 		// for over a minute on a stalled connection (captive portal, dead cell) before it gives up.
 		static HttpClient Client(string baseAddress, int seconds) => new()

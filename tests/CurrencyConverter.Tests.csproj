@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <!-- The app targets Android only, so the tests compile its platform-independent sources
+         themselves and run them on the desktop. -->
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>CurrencyConverter</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="../Models/**/*.cs;../Services/**/*.cs;../Components/**/*.cs" LinkBase="App" />
+        <Content Include="../Components/**/*.razor" Exclude="../Components/Routes.razor"
+                 Link="Components/%(RecursiveDir)%(Filename)%(Extension)" />
+        <EmbeddedResource Include="../Resources/Strings/*.resx" Link="Resources/Strings/%(Filename)%(Extension)" />
+        <EmbeddedResource Update="../Resources/Strings/AppStrings.resx">
+            <Generator>MSBuild:Compile</Generator>
+            <StronglyTypedFileName>$(IntermediateOutputPath)AppStrings.Designer.cs</StronglyTypedFileName>
+            <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+            <StronglyTypedNamespace>CurrencyConverter.Resources.Strings</StronglyTypedNamespace>
+            <StronglyTypedClassName>AppStrings</StronglyTypedClassName>
+        </EmbeddedResource>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="bunit" Version="2.16.3" />
+        <PackageReference Include="Microsoft.Maui.Essentials" Version="11.0.20" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+        <PackageReference Include="xunit.v3" Version="4.0.4" />
+    </ItemGroup>
+
+</Project>

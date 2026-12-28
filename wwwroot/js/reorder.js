@@ -10,9 +10,12 @@ const SCROLL_STEP = 8;
 export function attach(container, dotNetRef) {
     if (!container) return null;
 
+    // One set of listeners per list: with two, every drop would move its row twice.
+    container.disposeReorder?.();
+
     const state = {
         pointerId: null, row: null, rows: [], centers: [],
-        from: -1, to: -1, height: 0, startY: 0, scroller: null,
+        from: -1, to: -1, height: 0, startY: 0, pointerY: 0, scroller: null,
     };
 
     function rowsOf() {
@@ -38,6 +41,7 @@ export function attach(container, dotNetRef) {
         // Document coordinates throughout, so auto-scrolling mid-drag does not invalidate the
         // anchors captured here.
         state.startY = ev.clientY + window.scrollY;
+        state.pointerY = ev.clientY;
         state.centers = state.rows.map(r => {
             const b = r.getBoundingClientRect();
             return b.top + window.scrollY + b.height / 2;
@@ -51,17 +55,29 @@ export function attach(container, dotNetRef) {
 
     function onPointerMove(ev) {
         if (ev.pointerId !== state.pointerId) return;
+        state.pointerY = ev.clientY;
+        follow();
+        autoScroll();
+        ev.preventDefault();
+    }
 
-        const dy = ev.clientY + window.scrollY - state.startY;
+    // Puts the row under the finger and works out where it would land. Depends on the scroll
+    // position as much as on the finger, so auto-scrolling has to call it too.
+    function follow() {
+        const own = state.centers[state.from];
+        // Not past either end of the list: the row would stretch the page, and auto-scrolling would
+        // then go on for as long as the finger stays at the edge.
+        const dy = Math.min(Math.max(state.pointerY + window.scrollY - state.startY,
+            state.centers[0] - own), state.centers.at(-1) - own);
         state.row.style.transform = `translateY(${dy}px)`;
 
-        const center = state.centers[state.from] + dy;
+        const center = own + dy;
 
         let to = state.from;
         for (let i = 0; i < state.rows.length; i++) {
             if (i === state.from) continue;
-            if (i > state.from && center > state.centers[i]) to = Math.max(to, i);
-            if (i < state.from && center < state.centers[i]) to = Math.min(to, i);
+            if (i > state.from && center >= state.centers[i]) to = Math.max(to, i);
+            if (i < state.from && center <= state.centers[i]) to = Math.min(to, i);
         }
 
         if (to !== state.to) {
@@ -75,28 +91,33 @@ export function attach(container, dotNetRef) {
                 state.rows[i].style.transform = shift ? `translateY(${shift}px)` : '';
             }
         }
-
-        autoScroll(ev.clientY);
-        ev.preventDefault();
     }
 
     // Dragging towards the top or bottom of the screen keeps the list moving.
-    function autoScroll(clientY) {
-        const top = clientY < SCROLL_EDGE;
-        const bottom = clientY > window.innerHeight - SCROLL_EDGE;
-        if (!top && !bottom) {
-            if (state.scroller) { clearInterval(state.scroller); state.scroller = null; }
-            return;
-        }
-        if (state.scroller) return;
-        state.scroller = setInterval(() => {
-            window.scrollBy(0, top ? -SCROLL_STEP : SCROLL_STEP);
+    function scrollDirection() {
+        if (state.pointerY < SCROLL_EDGE) return -1;
+        if (state.pointerY > window.innerHeight - SCROLL_EDGE) return 1;
+        return 0;
+    }
+
+    function autoScroll() {
+        if (scrollDirection() === 0) { stopScrolling(); return; }
+        state.scroller ??= setInterval(() => {
+            window.scrollBy(0, scrollDirection() * SCROLL_STEP);
+            follow();
         }, 16);
+    }
+
+    function stopScrolling() {
+        clearInterval(state.scroller);
+        state.scroller = null;
     }
 
     async function onPointerUp(ev) {
         if (ev.pointerId !== state.pointerId) return;
 
+        state.pointerY = ev.clientY;
+        follow();
         const { from, to } = state;
         cleanup();
 
@@ -105,8 +126,13 @@ export function attach(container, dotNetRef) {
         }
     }
 
+    // The system took the gesture over, e.g. for a notification: put the row back.
+    function onPointerCancel(ev) {
+        if (ev.pointerId === state.pointerId) cleanup();
+    }
+
     function cleanup() {
-        if (state.scroller) { clearInterval(state.scroller); state.scroller = null; }
+        stopScrolling();
         for (const r of state.rows) r.style.transform = '';
         if (state.row) state.row.classList.remove('dragging');
         container.classList.remove('reordering');
@@ -118,17 +144,19 @@ export function attach(container, dotNetRef) {
     container.addEventListener('pointerdown', onPointerDown);
     container.addEventListener('pointermove', onPointerMove);
     container.addEventListener('pointerup', onPointerUp);
-    container.addEventListener('pointercancel', onPointerUp);
+    container.addEventListener('pointercancel', onPointerCancel);
 
-    return {
-        dispose() {
-            cleanup();
-            container.removeEventListener('pointerdown', onPointerDown);
-            container.removeEventListener('pointermove', onPointerMove);
-            container.removeEventListener('pointerup', onPointerUp);
-            container.removeEventListener('pointercancel', onPointerUp);
-        }
-    };
+    function dispose() {
+        cleanup();
+        container.removeEventListener('pointerdown', onPointerDown);
+        container.removeEventListener('pointermove', onPointerMove);
+        container.removeEventListener('pointerup', onPointerUp);
+        container.removeEventListener('pointercancel', onPointerCancel);
+        if (container.disposeReorder === dispose) delete container.disposeReorder;
+    }
+
+    container.disposeReorder = dispose;
+    return { dispose };
 }
 
 /// Focus helper for the search field — the WebView will not focus a freshly rendered input.

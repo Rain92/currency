@@ -7,8 +7,8 @@ namespace CurrencyConverter.Services;
 /// Latest rates from the key-less open.er-api.com feed (~166 currencies).
 ///
 /// This is the single source for every conversion the app shows, so all displayed rates share one
-/// base and one timestamp and stay mutually consistent. The ECB feed is used only for history
-/// charts, where it is the one free source with a usable time series.
+/// base and one timestamp and stay mutually consistent. The other feeds are used only for history
+/// charts.
 /// </summary>
 public class ExchangeRateService
 {
@@ -16,21 +16,18 @@ public class ExchangeRateService
 
     public ExchangeRateService(HttpClient http) => _http = http;
 
-    /// <summary>Fetches the latest rates for the given home currency.</summary>
-    public async Task<(Dictionary<string, decimal> Rates, DateOnly Date)> GetLatestAsync(
-        string home, CancellationToken ct = default)
+    public async Task<RateTable> GetLatestAsync(CancellationToken ct = default)
     {
-        var data = await HttpJson.GetAsync<ErApiResponse>(
-            _http, $"latest/{Uri.EscapeDataString(home)}", ct);
+        var data = await HttpJson.GetAsync<ErApiResponse>(_http, $"latest/{RateTable.Base}", ct);
 
-        if (!string.Equals(data.Result, "success", StringComparison.OrdinalIgnoreCase))
-            throw new RatesException(AppStrings.ErrCannotPrice);
-        if (data.Rates.Count == 0)
+        // `is not` rather than Count == 0: a `"rates": null` payload overwrites the initializer.
+        if (!string.Equals(data.Result, "success", StringComparison.OrdinalIgnoreCase)
+            || data.Rates is not { Count: > 0 })
             throw new RatesException(AppStrings.ErrNoRates);
 
         var date = DateOnly.FromDateTime(
             DateTimeOffset.FromUnixTimeSeconds(data.TimeLastUpdateUnix).UtcDateTime);
 
-        return (data.Rates, date);
+        return new RateTable(date, data.Rates);
     }
 }

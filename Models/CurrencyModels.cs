@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Resources;
 using System.Text.Json.Serialization;
+using CurrencyConverter.Resources.Strings;
 
 namespace CurrencyConverter.Models;
 
@@ -7,7 +9,6 @@ namespace CurrencyConverter.Models;
 /// A supported currency.
 /// </summary>
 /// <param name="Code">ISO 4217 code, e.g. "USD".</param>
-/// <param name="Name">English display name.</param>
 /// <param name="Region">
 /// ISO 3166-1 alpha-2 country code naming the flag asset in <c>wwwroot/flags</c>. Emoji flags are
 /// not an option here: Android's system font carries no regional-indicator glyphs, so 🇺🇸 renders
@@ -26,8 +27,11 @@ namespace CurrencyConverter.Models;
 /// these currencies chart up to 1Y.
 /// </param>
 public record CurrencyInfo(
-    string Code, string Name, string Region, int Decimals, bool HasEcbHistory, bool HasFxHistory)
+    string Code, string Region, int Decimals, bool HasEcbHistory, bool HasFxHistory)
 {
+    /// <summary>Display name in the UI language.</summary>
+    public string Name => CurrencyCatalog.NameOf(Code);
+
     /// <summary>Path to the flat SVG flag, relative to the Blazor base href.</summary>
     public string FlagSrc => $"flags/{Region}.svg";
 
@@ -71,14 +75,6 @@ public class ErApiResponse
     [JsonPropertyName("rates")] public Dictionary<string, decimal> Rates { get; set; } = new();
 }
 
-public class RatesResponse
-{
-    [JsonPropertyName("amount")] public decimal Amount { get; set; }
-    [JsonPropertyName("base")] public string Base { get; set; } = "";
-    [JsonPropertyName("date")] public DateOnly Date { get; set; }
-    [JsonPropertyName("rates")] public Dictionary<string, decimal> Rates { get; set; } = new();
-}
-
 /// <summary>Payload of fxratesapi.com <c>/timeseries</c>. Rate keys are ISO timestamps, not dates.</summary>
 public class FxTimeSeriesResponse
 {
@@ -97,15 +93,36 @@ public class HistoryResponse
 }
 
 /// <summary>
-/// Static catalog of every currency the app can convert. The entries live in the generated
-/// <c>CurrencyCatalog.g.cs</c>; this part adds the lookups and the search used by the picker.
+/// Static catalog of every currency the app can convert. The entries live in
+/// <c>CurrencyCatalog.Data.cs</c>; this part adds the names, the lookups and the search used by
+/// the picker.
 /// </summary>
 public static partial class CurrencyCatalog
 {
     public static readonly IReadOnlyDictionary<string, CurrencyInfo> All;
 
-    /// <summary>Alphabetical by display name — the order the picker presents.</summary>
-    public static readonly IReadOnlyList<CurrencyInfo> ByName;
+    private static readonly ResourceManager Names =
+        new("CurrencyConverter.Resources.Strings.CurrencyNames", typeof(CurrencyCatalog).Assembly);
+
+    private sealed record SortedList(string Culture, IReadOnlyList<CurrencyInfo> Items);
+    private static SortedList? sorted;
+
+    /// <summary>
+    /// Alphabetical by display name — the order the picker presents. The names and their order
+    /// both depend on the language, so the list is rebuilt when that changes.
+    /// </summary>
+    public static IReadOnlyList<CurrencyInfo> ByName
+    {
+        get
+        {
+            var culture = CultureInfo.CurrentUICulture;
+            if (sorted is { } s && s.Culture == culture.Name) return s.Items;
+
+            var list = All.Values.OrderBy(c => c.Name, StringComparer.Create(culture, ignoreCase: true)).ToArray();
+            sorted = new SortedList(culture.Name, list);
+            return list;
+        }
+    }
 
     /// <summary>
     /// Built in a static constructor, not in field initializers: <c>Seed</c> lives in the other
@@ -117,16 +134,19 @@ public static partial class CurrencyCatalog
     static CurrencyCatalog()
     {
         All = Seed.ToDictionary(c => c.Code, StringComparer.Ordinal);
-        ByName = Seed.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
+
+    /// <summary>The currency's name in the UI language, or its code when it has none.</summary>
+    public static string NameOf(string code) => Names.GetString(code) ?? code;
 
     /// <summary>Returns the catalog entry for a code, or a neutral fallback for unknown codes.</summary>
     public static CurrencyInfo Get(string code) =>
-        All.TryGetValue(code, out var info) ? info : new CurrencyInfo(code, code, "xx", 2, false, false);
+        All.TryGetValue(code, out var info) ? info : new CurrencyInfo(code, "xx", 2, false, false);
 
     /// <summary>
     /// Filters the catalog for the add-currency search. Matches on code or name; an exact code
     /// match sorts first so typing "USD" puts the US Dollar at the top rather than "Australian…".
+    /// Accents are ignored, so "agyptisch" finds "Ägyptisches Pfund".
     /// </summary>
     public static IEnumerable<CurrencyInfo> Search(string? query, ISet<string> exclude)
     {
@@ -134,20 +154,23 @@ public static partial class CurrencyCatalog
         if (string.IsNullOrWhiteSpace(query)) return pool;
 
         var q = query.Trim();
+        var text = CultureInfo.CurrentUICulture.CompareInfo;
+        const CompareOptions loose = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+
+        // Sorting is stable, so within each group the names stay alphabetical.
         return pool
             .Where(c => c.Code.Contains(q, StringComparison.OrdinalIgnoreCase)
-                     || c.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
+                     || text.IndexOf(c.Name, q, loose) >= 0)
             .OrderByDescending(c => c.Code.Equals(q, StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(c => c.Code.StartsWith(q, StringComparison.OrdinalIgnoreCase))
-            .ThenByDescending(c => c.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase))
-            .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
+            .ThenByDescending(c => text.IsPrefix(c.Name, q, loose));
     }
 }
 
 /// <summary>
-/// Number formatting.
+/// Number and date formatting.
 ///
-/// Display follows the device culture, so a German phone shows <c>1.234,56</c> and a US phone
+/// Number display follows the device culture, so a German phone shows <c>1.234,56</c> and a US phone
 /// <c>1,234.56</c>. Persistence stays invariant (see <c>PreferencesStorage</c>) so a stored value
 /// never changes meaning when the device language does.
 ///
@@ -178,12 +201,30 @@ public static class Fmt
     /// </summary>
     private const int RateSignificantDigits = 5;
 
-    // ---- formatting ------------------------------------------------------------------------
+    // ---- dates -----------------------------------------------------------------------------
+
+    /// <summary>
+    /// The language the UI text is written in. Dates use it rather than the device culture: a
+    /// language the app is not translated into falls back to English text, and a month name in
+    /// another language — or a year from another calendar — would not fit into that.
+    /// </summary>
+    private static CultureInfo TextCulture => CultureInfo.GetCultureInfo(AppStrings.LanguageCode);
+
+    /// <summary>A full date, e.g. "28 Dec 2026".</summary>
+    public static string Date(DateOnly d) => d.ToString(AppStrings.DateFormat, TextCulture);
+
+    /// <summary>Day and month, e.g. "28 Dec".</summary>
+    public static string DayMonth(DateOnly d) => d.ToString(AppStrings.DayMonthFormat, TextCulture);
+
+    /// <summary>Month and year, e.g. "Dec 2026".</summary>
+    public static string MonthYear(DateOnly d) => d.ToString("MMM yyyy", TextCulture);
+
+    // ---- numbers ---------------------------------------------------------------------------
 
     /// <summary>
     /// Formats an amount at the precision the currency actually has: VND, JPY and KRW get no
-    /// decimals, KWD three, most two. A value too small to survive that rounding falls back to
-    /// significant digits instead of showing a misleading "0".
+    /// decimals, KWD three, most two. A value that would keep fewer than two digits that way is
+    /// shown with three significant ones instead: 0.00577 euro is not "0.01", and 1.5 yen not "2".
     /// </summary>
     /// <param name="grouped">Whether to insert the culture's thousands separators.</param>
     public static string Amount(decimal v, int currencyDecimals, bool grouped = true) =>
@@ -209,13 +250,19 @@ public static class Fmt
     {
         if (v == 0m) return 0m.ToString(Pattern(currencyDecimals, grouped), culture);
 
-        // Too small to survive the currency's own precision: switch to significant digits, and
-        // trim there — "0.4" is the useful reading of 0.4 dong, "0.400" just pads noise.
-        if (Math.Round(Math.Abs(v), currencyDecimals, MidpointRounding.AwayFromZero) == 0m)
+        // Ten times the currency's smallest unit is where its own precision starts to keep two
+        // digits. Below that, switch to significant digits, and trim there — "0.4" is the useful
+        // reading of 0.4 dong, "0.400" just pads noise.
+        var twoDigits = 10m;
+        for (var i = 0; i < currencyDecimals; i++) twoDigits /= 10m;
+
+        if (Math.Abs(v) < twoDigits)
         {
             var small = SignificantDecimals(v, SmallValueSignificantDigits);
-            return Math.Round(v, small, MidpointRounding.AwayFromZero)
-                       .ToString(TrimPattern(small, grouped), culture);
+            var rounded = Math.Round(v, small, MidpointRounding.AwayFromZero);
+            // 0.09999 rounds up to 0.1, which reads as "0.10" again.
+            if (Math.Abs(rounded) < twoDigits)
+                return rounded.ToString(TrimPattern(small, grouped), culture);
         }
 
         return Math.Round(v, currencyDecimals, MidpointRounding.AwayFromZero)
@@ -250,9 +297,12 @@ public static class Fmt
                    .ToString(TrimPattern(decimals), Ui);
     }
 
-    /// <summary>Formats a percentage change for the chart stats.</summary>
-    public static string Percent(decimal v) =>
-        Math.Round(v, 2, MidpointRounding.AwayFromZero).ToString(TrimPattern(2), Ui) + "%";
+    /// <summary>
+    /// Formats a percentage change for the chart stats, with the sign and the spacing the culture
+    /// uses: "+1.23%" in English, "+1,23 %" in German.
+    /// </summary>
+    public static string PercentChange(decimal percent) =>
+        (percent > 0m ? "+" : "") + (percent / 100m).ToString("P2", Ui);
 
     /// <summary>Decimal places needed to keep <paramref name="significantDigits"/> of a value.</summary>
     private static int SignificantDecimals(decimal v, int significantDigits, int minimum = 0, int maximum = 20)

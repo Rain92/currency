@@ -10,6 +10,7 @@ public partial class Home : ComponentBase, IAsyncDisposable
 {
     [Inject] private ExchangeRateService Api { get; set; } = null!;
     [Inject] private PreferencesStorage Storage { get; set; } = null!;
+    [Inject] private BackNavigation Back { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
     /// <summary>How long to wait after the last keystroke before writing the amount to Preferences.</summary>
@@ -18,15 +19,18 @@ public partial class Home : ComponentBase, IAsyncDisposable
     private string homeCode = PreferencesStorage.DefaultHome;
     private decimal homeAmount = 1m;
 
-    /// <summary>The home row is always <c>entries[0]</c>; everything after it is reorderable.</summary>
+    /// <summary>
+    /// The home row is always <c>entries[0]</c>; everything after it is reorderable. Read from
+    /// storage once and from then on only changed in place, whether or not there are rates: an
+    /// answer from the network never decides what is in the list.
+    /// </summary>
     private readonly List<CurrencyEntry> entries = new();
 
-    private Dictionary<string, decimal> latestRates = new();
-    private DateOnly ratesDate;
+    private RateTable? rates;     // null until the first set arrives, from the cache or the feed
     private bool ratesFromCache;  // rows show the saved rate set, not one fetched this session
 
-    private bool loading = true;
-    private bool busy;            // a rate request is in flight — gates every control that starts one
+    private bool loading;         // first launch, nothing to show yet
+    private bool busy;            // a rate request is in flight
     private bool editMode;
     private bool pickerOpen;
     private string? error;
@@ -38,251 +42,116 @@ public partial class Home : ComponentBase, IAsyncDisposable
     private AmountEditor? amountEditor;
     private bool revealPending;   // scroll that row clear of the keypad after the next render
 
-    private CancellationTokenSource? requestCts;
-    private int generation;       // only the newest request may write page state
+    private readonly CancellationTokenSource disposed = new();
     private CancellationTokenSource? saveCts;
 
     // Drag-to-reorder interop
     private ElementReference listRef;
     private IJSObjectReference? module;
     private IJSObjectReference? reorderHandle;
+    private bool attachingReorder;
     private DotNetObjectReference<Home>? selfRef;
 
     // Keeps the row being typed into clear of the keypad.
     private IJSObjectReference? keypadModule;
 
-    private string StampText => ratesFromCache
-        ? string.Format(AppStrings.SavedStamp, ratesDate.ToString("d MMM yyyy"))
-        : string.Format(AppStrings.RatesStamp, ratesDate.ToString("d MMM yyyy"));
+    private string StampText => rates is null
+        ? ""
+        : string.Format(ratesFromCache ? AppStrings.SavedStamp : AppStrings.RatesStamp, Fmt.Date(rates.Date));
 
-    /// <summary>
-    /// The chart needs an ECB series for the row's currency *and* for the base it is quoted
-    /// against, so it is only offered when both sides are ECB currencies.
-    /// </summary>
+    /// <summary>Offered only when one of the history feeds carries both sides of the pair.</summary>
     private bool ChartAvailableFor(CurrencyEntry e) =>
         !e.IsHome && HistoryService.SourceFor(homeCode, e.Code) != HistorySource.None;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync(initial: true);
-
-    // ---- loading ---------------------------------------------------------------------------
-
-    private async Task LoadAsync(bool initial)
+    protected override async Task OnInitializedAsync()
     {
-        var (ct, gen) = BeginRequest();
-        busy = true;
-        error = null;
-        notice = null;
+        Back.Handler = HandleBack;
 
         homeCode = Storage.GetHome();
         homeAmount = Storage.GetHomeAmount();
-        var selected = Storage.GetList();
+        entries.Add(new CurrencyEntry { Info = CurrencyCatalog.Get(homeCode), IsHome = true });
+        entries.AddRange(Storage.GetList()
+            .Where(c => c != homeCode)
+            .Select(c => new CurrencyEntry { Info = CurrencyCatalog.Get(c) }));
 
         // On a cold start, put the last rates we saw on screen straight away, so the list is usable
         // at once and the fetch below only freshens it. This all runs before the first await, so
-        // the first render already shows the rows. With no cache there is nothing to show yet.
-        var showingCache = initial && ShowCachedRates(selected);
-        if (initial) loading = !showingCache;
+        // the first render already shows the rows.
+        if (Storage.GetCachedRates() is { } cached)
+            ApplyRates(cached, fromCache: true);
+        else
+            UpdateRates();
 
-        try
-        {
-            var (rates, date) = await Api.GetLatestAsync(homeCode, ct);
-            if (!IsCurrent(gen)) return;
-
-            if (showingCache)
-            {
-                // In place: by now the user may be typing an amount or editing the list, and
-                // rebuilding from `selected` would undo that.
-                ApplyRates(rates, date);
-            }
-            else
-            {
-                latestRates = rates;
-                ratesDate = date;
-                ratesFromCache = false;
-                RebuildEntries(homeCode, selected);
-            }
-            Storage.SetCachedRates(homeCode, date, rates);
-        }
-        catch (OperationCanceledException)
-        {
-            // superseded or torn down
-        }
-        catch (Exception ex)
-        {
-            if (!IsCurrent(gen)) return;
-
-            // Fall back to the last rates we saw, so a cold start with no network is still usable.
-            if (showingCache || ShowCachedRates(selected))
-                notice = AppStrings.OfflineSavedRates;
-            else
-                error = Describe(ex);
-        }
-        finally
-        {
-            if (IsCurrent(gen)) { loading = false; busy = false; }
-        }
+        loading = rates is null;
+        await RefreshAsync();
     }
+
+    // ---- loading ---------------------------------------------------------------------------
 
     /// <summary>
-    /// Builds the rows from the saved rate set, if one was stored for the current home currency.
+    /// Fetches the latest rates and puts them onto the rows already on screen. By the time they
+    /// arrive the user may be typing an amount or editing the list, and that has to survive.
     /// </summary>
-    private bool ShowCachedRates(IEnumerable<string> codes)
-    {
-        if (Storage.GetCachedRates(homeCode) is not { } cached) return false;
-
-        latestRates = cached.Rates;
-        ratesDate = cached.Date;
-        ratesFromCache = true;
-        RebuildEntries(homeCode, codes);
-        return true;
-    }
-
-    private async Task HandleRefreshAsync()
+    private async Task RefreshAsync()
     {
         if (busy) return;
 
-        var (ct, gen) = BeginRequest();
-        var requestedHome = homeCode;
         busy = true;
         error = null;
         notice = null;
 
         try
         {
-            var (rates, date) = await Api.GetLatestAsync(requestedHome, ct);
-            // Guard against applying rates fetched for a base the user has since moved away from.
-            if (!IsCurrent(gen) || requestedHome != homeCode) return;
-
-            ApplyRates(rates, date);
-            Storage.SetCachedRates(requestedHome, date, rates);
+            var table = await Api.GetLatestAsync(disposed.Token);
+            ApplyRates(table, fromCache: false);
+            Storage.SetCachedRates(table);
         }
         catch (OperationCanceledException)
         {
+            // torn down
         }
         catch (Exception ex)
         {
-            if (IsCurrent(gen)) error = Describe(ex);
+            var reason = ex is RatesException ? ex.Message : AppStrings.ErrGeneric;
+
+            // With rates on screen the app is still usable, so this is a notice and not an error.
+            if (rates is null) error = reason;
+            else notice = string.Format(AppStrings.ShowingSavedRates, reason);
         }
         finally
         {
-            if (IsCurrent(gen)) busy = false;
+            loading = false;
+            busy = false;
         }
-    }
-
-    /// <summary>Promotes a row to home currency. Only reachable in edit mode.</summary>
-    private async Task MakeHomeAsync(string newHome)
-    {
-        if (newHome == homeCode || !CurrencyCatalog.All.ContainsKey(newHome)) return;
-
-        var (ct, gen) = BeginRequest();
-        var oldHome = homeCode;
-        var oldExchange = entries.Where(x => !x.IsHome).Select(x => x.Code).ToList();
-
-        busy = true;
-        error = null;
-        notice = null;
-
-        try
-        {
-            var (rates, date) = await Api.GetLatestAsync(newHome, ct);
-            if (!IsCurrent(gen)) return;
-
-            // Preserve the real value: the same money, expressed in the new home currency.
-            if (rates.TryGetValue(oldHome, out var oldHomeRate) && oldHomeRate > 0m)
-                homeAmount = homeAmount / oldHomeRate;
-
-            homeCode = newHome;
-            latestRates = rates;
-            ratesDate = date;
-            ratesFromCache = false;
-
-            // The old home takes the new home's place in the list, keeping the user's order.
-            var newCodes = oldExchange.Select(c => c == newHome ? oldHome : c).ToList();
-            if (!newCodes.Contains(oldHome)) newCodes.Add(oldHome);
-
-            RebuildEntries(newHome, newCodes);
-
-            Storage.SetHome(homeCode);
-            Storage.SetList(newCodes.Where(c => c != newHome));
-            Storage.SetHomeAmount(homeAmount);
-            Storage.SetCachedRates(homeCode, date, rates);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            if (IsCurrent(gen)) error = Describe(ex);
-        }
-        finally
-        {
-            if (IsCurrent(gen)) busy = false;
-        }
-    }
-
-    /// <summary>Starts a new rate request, cancelling any previous one.</summary>
-    private (CancellationToken Token, int Gen) BeginRequest()
-    {
-        requestCts?.Cancel();
-        requestCts?.Dispose();
-        requestCts = new CancellationTokenSource();
-        return (requestCts.Token, ++generation);
-    }
-
-    private bool IsCurrent(int gen) => gen == generation;
-
-    private static string Describe(Exception ex) =>
-        ex is RatesException ? ex.Message : AppStrings.ErrGeneric;
-
-    // ---- entries ---------------------------------------------------------------------------
-
-    private void RebuildEntries(string home, IEnumerable<string> codes)
-    {
-        entries.Clear();
-        entries.Add(new CurrencyEntry { Info = CurrencyCatalog.Get(home), Rate = 1m, IsHome = true });
-
-        foreach (var code in codes.Distinct().Where(c => c != home))
-        {
-            var known = latestRates.TryGetValue(code, out var r) && r > 0m;
-            entries.Add(new CurrencyEntry
-            {
-                Info = CurrencyCatalog.Get(code),
-                Rate = known ? r : 0m,
-                RateAvailable = known,
-                IsHome = false,
-            });
-        }
-
-        RecomputeAmounts();
     }
 
     /// <summary>
-    /// Puts a freshly fetched rate set onto the rows already on screen, leaving the list, its
-    /// order and any open keypad alone. A currency the feed did not quote keeps its previous rate.
+    /// Puts a rate set onto the rows, leaving the list, its order and any open keypad alone.
     /// </summary>
-    private void ApplyRates(Dictionary<string, decimal> rates, DateOnly date)
+    private void ApplyRates(RateTable table, bool fromCache)
     {
-        latestRates = rates;
-        ratesDate = date;
-        ratesFromCache = false;
+        rates = table;
+        ratesFromCache = fromCache;
+        UpdateRates();
 
-        foreach (var e in entries.Where(e => !e.IsHome))
-        {
-            if (rates.TryGetValue(e.Code, out var r) && r > 0m)
-            {
-                e.Rate = r;
-                e.RateAvailable = true;
-            }
-        }
-
-        // Rates can land mid-entry — on a cold start they arrive just after the cached ones are
-        // shown, when the user may already be typing. Hold the row being typed into at its last
-        // good amount and re-equalise everything else around it, rather than closing the keypad
-        // under their fingers. Otherwise keep homeAmount and re-equalise the others.
-        if (amountRow is { } row)
+        // Hold the row being typed into at its last good amount and re-equalise everything else
+        // around it, rather than closing the keypad under the user's fingers. Otherwise keep
+        // homeAmount and re-equalise the others.
+        if (amountRow is { CanEdit: true } row)
             ApplyAmount(row, row.Amount);
         else
             RecomputeAmounts();
+    }
+
+    /// <summary>Sets every row's rate for the current home currency.</summary>
+    private void UpdateRates()
+    {
+        foreach (var e in entries)
+        {
+            var rate = e.IsHome ? 1m : rates?.Rate(homeCode, e.Code);
+            e.Rate = rate ?? 0m;
+            e.RateAvailable = rate is not null;
+        }
     }
 
     /// <summary>Recomputes every row's amount from <see cref="homeAmount"/> and each rate.</summary>
@@ -290,18 +159,70 @@ public partial class Home : ComponentBase, IAsyncDisposable
     {
         // This rewrites every row's text, the half-typed one included, so anything on the keypad
         // is over. Closing it here rather than at each caller keeps the two from ever disagreeing
-        // about what a row says — a load and a change of home currency both land here. (Fresh
-        // rates for rows already on screen go through ApplyRates, which keeps the keypad open.)
+        // about what a row says.
         EndAmountEntry();
 
         foreach (var e in entries)
         {
             if (!e.CanEdit) { e.Amount = 0m; e.AmountText = ""; continue; }
 
-            e.Amount = e.IsHome ? homeAmount : homeAmount * e.Rate;
+            e.Amount = homeAmount * e.Rate;
             e.AmountText = Fmt.Amount(e.Amount, e.Info.Decimals);
         }
     }
+
+    // ---- editing the list ------------------------------------------------------------------
+
+    private void ToggleEdit()
+    {
+        EndAmountEntry();
+        editMode = !editMode;
+    }
+
+    /// <summary>
+    /// Promotes a row to home currency. The two rows trade places, so the user's order is kept, and
+    /// the home amount becomes what the row was showing: the same money in the new currency.
+    /// </summary>
+    private void MakeHome(CurrencyEntry entry)
+    {
+        var index = entries.IndexOf(entry);
+        if (index < 1 || !entry.RateAvailable) return;
+
+        var oldHome = entries[0];
+        entries[0] = entry;
+        entries[index] = oldHome;
+        oldHome.IsHome = false;
+        entry.IsHome = true;
+
+        homeCode = entry.Code;
+        homeAmount = entry.Amount;
+        UpdateRates();
+        RecomputeAmounts();
+
+        Storage.SetHome(homeCode);
+        Storage.SetHomeAmount(homeAmount);
+        PersistList();
+    }
+
+    private void HandlePick(string code)
+    {
+        pickerOpen = false;
+        if (string.IsNullOrEmpty(code) || entries.Any(e => e.Code == code)) return;
+
+        entries.Add(new CurrencyEntry { Info = CurrencyCatalog.Get(code) });
+        UpdateRates();
+        RecomputeAmounts();
+        PersistList();
+    }
+
+    private void HandleRemove(CurrencyEntry entry)
+    {
+        if (entry.IsHome) return;
+        entries.Remove(entry);
+        PersistList();
+    }
+
+    private void PersistList() => Storage.SetList(entries.Where(e => !e.IsHome).Select(e => e.Code));
 
     // ---- amount entry ------------------------------------------------------------------------
 
@@ -350,9 +271,9 @@ public partial class Home : ComponentBase, IAsyncDisposable
             foreach (var e in entries)
             {
                 if (ReferenceEquals(e, source)) { e.Amount = val; continue; }
-                if (!e.CanEdit) continue;
+                if (!e.CanEdit) { e.Amount = 0m; e.AmountText = ""; continue; }
 
-                e.Amount = e.IsHome ? homeAmount : homeAmount * e.Rate;
+                e.Amount = homeAmount * e.Rate;
                 e.AmountText = Fmt.Amount(e.Amount, e.Info.Decimals);
             }
         }
@@ -387,43 +308,13 @@ public partial class Home : ComponentBase, IAsyncDisposable
             ? Fmt.Amount(v, amountRow.Info.Decimals)
             : "";
 
-    private bool EntryInvalid => amountEditor is not null && !amountEditor.TryValue(out _);
+    /// <summary>
+    /// Not while the seeded amount is untouched: converted from another row it can be larger than
+    /// what may be typed, and nothing the user did is wrong yet.
+    /// </summary>
+    private bool EntryInvalid => amountEditor is { IsFresh: false } ed && !ed.TryValue(out _);
 
-    private void ToggleEdit()
-    {
-        EndAmountEntry();
-        editMode = !editMode;
-        if (!editMode) PersistList();
-    }
-
-    private void HandlePick(string code)
-    {
-        pickerOpen = false;
-        if (string.IsNullOrEmpty(code) || entries.Any(e => e.Code == code)) return;
-
-        var known = latestRates.TryGetValue(code, out var r) && r > 0m;
-        var entry = new CurrencyEntry
-        {
-            Info = CurrencyCatalog.Get(code),
-            Rate = known ? r : 0m,
-            RateAvailable = known,
-            IsHome = false,
-        };
-        if (known)
-        {
-            entry.Amount = homeAmount * entry.Rate;
-            entry.AmountText = Fmt.Amount(entry.Amount, entry.Info.Decimals);
-        }
-        entries.Add(entry);
-        PersistList();
-    }
-
-    private void HandleRemove(CurrencyEntry entry)
-    {
-        if (entry.IsHome) return;
-        entries.Remove(entry);
-        PersistList();
-    }
+    // ---- sheets and Back -------------------------------------------------------------------
 
     private void HandleShowChart(string code)
     {
@@ -431,7 +322,18 @@ public partial class Home : ComponentBase, IAsyncDisposable
         chartCode = code;
     }
 
-    private void PersistList() => Storage.SetList(entries.Where(e => !e.IsHome).Select(e => e.Code));
+    /// <summary>Android's Back button or gesture: closes the topmost thing that is open.</summary>
+    private bool HandleBack()
+    {
+        if (pickerOpen) pickerOpen = false;
+        else if (chartCode is not null) chartCode = null;
+        else if (amountEditor is not null) EndAmountEntry();
+        else if (editMode) ToggleEdit();
+        else return false;
+
+        _ = InvokeAsync(StateHasChanged);
+        return true;
+    }
 
     // ---- drag reorder ----------------------------------------------------------------------
 
@@ -470,8 +372,11 @@ public partial class Home : ComponentBase, IAsyncDisposable
             }
         }
 
-        if (editMode && reorderHandle is null && !string.IsNullOrEmpty(listRef.Id))
+        if (editMode && reorderHandle is null && !attachingReorder && !string.IsNullOrEmpty(listRef.Id))
         {
+            // Another render can come in during the awaits below, and must not attach a second time:
+            // every drag would then move its row twice.
+            attachingReorder = true;
             try
             {
                 module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/reorder.js");
@@ -482,11 +387,15 @@ public partial class Home : ComponentBase, IAsyncDisposable
             {
                 // Reordering is an enhancement; the rest of edit mode still works without it.
             }
+            finally
+            {
+                attachingReorder = false;
+            }
         }
-        else if (!editMode && reorderHandle is not null)
-        {
+
+        // Not an else: edit mode may have ended while the handlers were being attached.
+        if (!editMode && reorderHandle is not null)
             await DetachReorderAsync();
-        }
     }
 
     private async Task DetachReorderAsync()
@@ -509,9 +418,8 @@ public partial class Home : ComponentBase, IAsyncDisposable
     // ---- debounced persistence -------------------------------------------------------------
 
     /// <summary>
-    /// Amount edits arrive per keystroke (<c>@oninput</c>). Writing SharedPreferences on every
-    /// character also persisted every half-typed intermediate value, so the write is debounced
-    /// and flushed on teardown.
+    /// Amount edits arrive per key press. Writing SharedPreferences on every one of them would also
+    /// persist every half-typed intermediate value, so the write is debounced and flushed on teardown.
     /// </summary>
     private async void QueueSaveAmount()
     {
@@ -532,9 +440,10 @@ public partial class Home : ComponentBase, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        requestCts?.Cancel();
-        requestCts?.Dispose();
-        requestCts = null;
+        if (Back.Handler == HandleBack) Back.Handler = null;
+
+        disposed.Cancel();
+        disposed.Dispose();
 
         saveCts?.Cancel();
         saveCts?.Dispose();

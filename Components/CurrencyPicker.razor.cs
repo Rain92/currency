@@ -40,8 +40,6 @@ public partial class CurrencyPicker : ComponentBase
         }
     }
 
-    private void HandleQuery(ChangeEventArgs e) => query = e.Value?.ToString() ?? "";
-
     private void ClearQuery() => query = "";
 
     private Task Choose(string code) => OnPick.InvokeAsync(code);

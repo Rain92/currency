@@ -26,8 +26,9 @@ public class FxRatesService
     {
         var data = await HttpJson.GetAsync<FxTimeSeriesResponse>(
             _http,
-            $"timeseries?start_date={start:yyyy-MM-dd}&end_date={end:yyyy-MM-dd}" +
-            $"&base={Uri.EscapeDataString(home)}&currencies={Uri.EscapeDataString(symbol)}",
+            // Invariant: a Thai or Persian device would otherwise write the year as 2569 or 1405.
+            string.Create(CultureInfo.InvariantCulture,
+                $"timeseries?start_date={start:yyyy-MM-dd}&end_date={end:yyyy-MM-dd}&base={Uri.EscapeDataString(home)}&currencies={Uri.EscapeDataString(symbol)}"),
             ct);
 
         if (!data.Success)

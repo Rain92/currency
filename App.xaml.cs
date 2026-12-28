@@ -1,14 +1,20 @@
-﻿namespace CurrencyConverter;
+using CurrencyConverter.Resources.Strings;
+using CurrencyConverter.Services;
+
+namespace CurrencyConverter;
 
 public partial class App : Application
 {
-	public App()
+	private readonly BackNavigation _back;
+
+	public App(BackNavigation back)
 	{
+		_back = back;
 		InitializeComponent();
 	}
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		return new Window(new MainPage()) { Title = "CurrencyConverter" };
+		return new Window(new MainPage(_back)) { Title = AppStrings.AppTitle };
 	}
 }

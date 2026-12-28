@@ -10,9 +10,12 @@ public partial class CurrencyRow
     [Parameter] public string HomeCode { get; set; } = "";
     [Parameter] public bool EditMode { get; set; }
 
+    /// <summary>False until the first rate set arrives, when no row has a rate yet.</summary>
+    [Parameter] public bool RatesLoaded { get; set; }
+
     /// <summary>
-    /// Charts need an ECB time series for both the row's currency and the home currency, so the
-    /// button is hidden rather than offered and then failing.
+    /// Not every pair has a history feed, so the button is hidden rather than offered and then
+    /// failing.
     /// </summary>
     [Parameter] public bool ChartAvailable { get; set; }
 
@@ -40,8 +43,12 @@ public partial class CurrencyRow
 
     private string AmountClass =>
         "amount"
+        // A long number gets smaller print. Cutting it off would turn billions into millions.
+        + (Entry.AmountText.Length switch { > 16 => " is-longer", > 11 => " is-long", _ => "" })
         + (AmountEditing ? " is-active" : "")
         + (AmountSelected ? " is-selected" : "");
+
+    private string NoRateText => RatesLoaded ? AppStrings.NoRatePublished : AppStrings.RateNotLoaded;
 
     /// <summary>
     /// The label carries the value as well as the currency: an <c>aria-label</c> replaces the

@@ -18,15 +18,25 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
     [Parameter] public string HomeCode { get; set; } = "";
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private record RangeDef(string Key, string Label, int Days, bool Fixed);
+    private record RangeDef(string Key, int Days, bool Fixed)
+    {
+        /// <summary>The key in the UI language: a year is "1Y" in English and "1J" in German.</summary>
+        public string Label => Key switch
+        {
+            "MAX" => AppStrings.RangeMax,
+            _ when Key.EndsWith('Y') => string.Format(AppStrings.RangeYears, Key[..^1]),
+            _ => string.Format(AppStrings.RangeMonths, Key[..^1]),
+        };
+    }
+
     private static readonly RangeDef[] AllRanges =
     {
-        new("1M", "1M", 30, false),
-        new("3M", "3M", 90, false),
-        new("6M", "6M", 180, false),
-        new("1Y", "1Y", 365, false),
-        new("5Y", "5Y", 1825, false),
-        new("MAX", "MAX", 0, true),
+        new("1M", 30, false),
+        new("3M", 90, false),
+        new("6M", 180, false),
+        new("1Y", 365, false),
+        new("5Y", 1825, false),
+        new("MAX", 0, true),
     };
 
     /// <summary>
@@ -60,12 +70,13 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
     // Chart geometry (viewBox units). All SVG coordinates are formatted with the
     // invariant culture so a non-"." system culture never breaks the markup.
     private const double W = 360, H = 220;
-    private const double PadL = 46, PadR = 12, PadT = 14, PadB = 28;
-    private static double PlotW => W - PadL - PadR;
+    private const double PadR = 12, PadT = 14, PadB = 28;
+    private const double MinPadL = 46;   // the left margin grows with the Y labels, see BuildSvg
+    private const double LabelGap = 6;
     private static double PlotH => H - PadT - PadB;
 
     /// <summary>
-    /// Upper bound on plotted points. The plot is ~302 viewBox units wide, so a MAX range's
+    /// Bound on plotted points, give or take the two ends. The plot is ~302 viewBox units wide, so a MAX range's
     /// ~7000 ECB business days would put ~23 samples on every single unit — a ~200 KB markup
     /// string that renders as a solid band.
     /// </summary>
@@ -144,7 +155,9 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
 
         try
         {
-            var today = DateOnly.FromDateTime(DateTime.Now);
+            // UTC, as the feeds count: just after local midnight the local date is still tomorrow
+            // there, and fxratesapi rejects a range that ends in the future.
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var def = Ranges.FirstOrDefault(r => r.Key == key) ?? Ranges[^1];
             var start = def.Fixed ? EcbEpoch : today.AddDays(-def.Days);
 
@@ -206,16 +219,16 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
             : 0m;
 
     private string ChangeClass => ChangePct >= 0 ? "up" : "down";
-    private string ChangeSign => ChangePct >= 0 ? "+" : "";
-    private string ChangeText => Fmt.Percent(ChangePct);
+    private string ChangeText => Fmt.PercentChange(ChangePct);
 
     // ---- rendering --------------------------------------------------------------------------
 
     /// <summary>
-    /// Reduces the series to at most <see cref="MaxPlotPoints"/> points, keeping each bucket's
-    /// low and high so spikes survive the decimation.
+    /// Reduces the series to about <see cref="MaxPlotPoints"/> points, keeping each bucket's low
+    /// and high so spikes survive the decimation. The first and last samples are always kept: the
+    /// chart opens on the last one, and that has to be the same value as the "latest" figure.
     /// </summary>
-    private static (DateOnly[] Dates, double[] Values) Downsample(DateOnly[] d, decimal[] v)
+    internal static (DateOnly[] Dates, double[] Values) Downsample(DateOnly[] d, decimal[] v)
     {
         var n = v.Length;
         if (n <= MaxPlotPoints)
@@ -249,10 +262,27 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
             }
         }
 
+        if (outD[0] != d[0])
+        {
+            outD.Insert(0, d[0]);
+            outV.Insert(0, (double)v[0]);
+        }
+        if (outD[^1] != d[^1])
+        {
+            outD.Add(d[^1]);
+            outV.Add((double)v[^1]);
+        }
+
         return (outD.ToArray(), outV.ToArray());
     }
 
     private static string S(double d) => d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Width of a Y label in viewBox units, on the generous side: at 11px a digit of the usual
+    /// Android fonts is a little over 6 units wide and a separator about 3.
+    /// </summary>
+    private static double LabelWidth(string s) => s.Sum(c => char.IsDigit(c) ? 6.6 : 3.4);
 
     private static string Enc(string s) => System.Net.WebUtility.HtmlEncode(s);
 
@@ -278,12 +308,21 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
         var range = max - min;
         var flat = range <= Math.Abs(max) * 1e-9;
 
+        // Grid lines and Y labels. A flat series gets one mid line instead of three identical ones.
+        var gridValues = flat ? new[] { max } : new[] { max, (max + min) / 2, min };
+        var gridLabels = Array.ConvertAll(gridValues, g => Fmt.Axis(g, range));
+
+        // The labels are right-aligned against the plot, so the longest decides where it starts:
+        // "0.006452" or "2,183,886" would lose its first digits at a fixed margin.
+        var padL = Math.Max(MinPadL, gridLabels.Max(LabelWidth) + LabelGap + 2);
+        var plotW = W - padL - PadR;
+
         // X is positioned by date, not by index: ISK has a nine-year gap in the ECB series
         // (2008-12 to 2018-02) that an index-based axis would draw as a single step.
         var t0 = pd[0].DayNumber;
         var tSpan = Math.Max(pd[^1].DayNumber - t0, 1);
 
-        double XOf(int i) => PadL + (pd[i].DayNumber - t0) / (double)tSpan * PlotW;
+        double XOf(int i) => padL + (pd[i].DayNumber - t0) / (double)tSpan * plotW;
         double YOf(double v) => flat
             ? PadT + PlotH / 2
             : PadT + (1 - (v - min) / range) * PlotH;
@@ -302,14 +341,14 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
         {
             points.X[i] = Math.Round(XOf(i), 2);
             points.Y[i] = Math.Round(YOf(pv[i]), 2);
-            points.D[i] = pd[i].ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+            points.D[i] = Fmt.Date(pd[i]);
             points.V[i] = Fmt.Rate((decimal)pv[i]);
         }
 
         var sb = new StringBuilder(MaxPlotPoints * 16);
         sb.Append("<svg class=\"chart\" viewBox=\"0 0 ").Append(S(W)).Append(' ').Append(S(H))
           .Append("\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"")
-          .Append(Enc(string.Format(AppStrings.ChartAriaLabel, CurrencyCode, HomeCode, selectedRange)))
+          .Append(Enc(string.Format(AppStrings.ChartAriaLabel, CurrencyCode, HomeCode, AllRanges.First(r => r.Key == selectedRange).Label)))
           .Append("\" data-points=\"")
           .Append(Enc(System.Text.Json.JsonSerializer.Serialize(points)))
           .Append("\">");
@@ -320,16 +359,14 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
           .Append("<stop offset=\"1\" stop-color=\"#34d399\" stop-opacity=\"0\"/>")
           .Append("</linearGradient></defs>");
 
-        // Grid lines + Y labels. A flat series gets a single mid line instead of three identical ones.
-        var gridValues = flat ? new[] { max } : new[] { max, (max + min) / 2, min };
-        foreach (var g in gridValues)
+        for (int i = 0; i < gridValues.Length; i++)
         {
-            var y = YOf(g);
-            sb.Append("<line x1=\"").Append(S(PadL)).Append("\" x2=\"").Append(S(W - PadR))
+            var y = YOf(gridValues[i]);
+            sb.Append("<line x1=\"").Append(S(padL)).Append("\" x2=\"").Append(S(W - PadR))
               .Append("\" y1=\"").Append(S(y)).Append("\" y2=\"").Append(S(y)).Append("\" class=\"grid\"/>");
-            sb.Append("<text x=\"").Append(S(PadL - 6)).Append("\" y=\"").Append(S(y + 3))
+            sb.Append("<text x=\"").Append(S(padL - LabelGap)).Append("\" y=\"").Append(S(y + 3))
               .Append("\" class=\"axis-y\" text-anchor=\"end\">")
-              .Append(Enc(Fmt.Axis(g, range))).Append("</text>");
+              .Append(Enc(gridLabels[i])).Append("</text>");
         }
 
         var line = new StringBuilder(MaxPlotPoints * 14);
@@ -349,7 +386,7 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
         // X labels, each anchored under the sample it actually names.
         var mid = pv.Length / 2;
         var xAxisY = S(H - 8);
-        sb.Append("<text x=\"").Append(S(PadL)).Append("\" y=\"").Append(xAxisY)
+        sb.Append("<text x=\"").Append(S(padL)).Append("\" y=\"").Append(xAxisY)
           .Append("\" class=\"axis-x\">").Append(Enc(XLabel(pd, 0))).Append("</text>");
         sb.Append("<text x=\"").Append(S(XOf(mid))).Append("\" y=\"").Append(xAxisY)
           .Append("\" class=\"axis-x\" text-anchor=\"middle\">").Append(Enc(XLabel(pd, mid))).Append("</text>");
@@ -381,13 +418,12 @@ public partial class CurrencyChart : ComponentBase, IAsyncDisposable
     private string XLabel(DateOnly[] d, int i)
     {
         if (i < 0 || i >= d.Length) return "";
-        var format = selectedRange switch
+        return selectedRange switch
         {
-            "1M" or "3M" => "dd MMM",
-            "6M" or "1Y" => "yyyy-MM",
-            _ => "yyyy",
+            "1M" or "3M" => Fmt.DayMonth(d[i]),
+            "6M" or "1Y" => Fmt.MonthYear(d[i]),
+            _ => d[i].Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
-        return d[i].ToString(format, System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public async ValueTask DisposeAsync()

@@ -10,7 +10,7 @@ namespace CurrencyConverter.Services;
 /// plus the last successful rate set so the app still works with no network.
 ///
 /// Everything is validated on read: a stored value that is no longer a currency the app knows
-/// would otherwise produce a 404 on every launch, or a row with no rate.
+/// would otherwise produce a row with no rate.
 /// </summary>
 public class PreferencesStorage
 {
@@ -22,22 +22,37 @@ public class PreferencesStorage
     public const string DefaultHome = "EUR";
     public const string DefaultList = "USD,GBP,JPY,CHF,CAD";
 
+    /// <summary>
+    /// Bound on the stored amount, far above <see cref="Fmt.MaxAmount"/>: that one limits what can
+    /// be typed into a row, and the same money in a weaker home currency is a much larger number.
+    /// </summary>
+    private const decimal MaxHomeAmount = 1e20m;
+
+    private readonly IPreferences _prefs;
+
+    public PreferencesStorage(IPreferences prefs) => _prefs = prefs;
+
     public string GetHome()
     {
-        var code = Preferences.Get(HomeKey, DefaultHome);
+        var code = _prefs.Get(HomeKey, DefaultHome);
         return CurrencyCatalog.All.ContainsKey(code) ? code : DefaultHome;
     }
 
-    public void SetHome(string code) => Preferences.Set(HomeKey, code);
+    public void SetHome(string code) => _prefs.Set(HomeKey, code);
 
+    /// <summary>
+    /// The saved list, or the default one when nothing usable was saved. An empty list counts as
+    /// usable: the user may have removed every currency on purpose.
+    /// </summary>
     public List<string> GetList()
     {
-        var stored = SanitiseCodes(Preferences.Get(ListKey, DefaultList));
-        return stored.Count > 0 ? stored : SanitiseCodes(DefaultList);
+        var raw = _prefs.Get(ListKey, DefaultList);
+        var stored = SanitiseCodes(raw);
+        return stored.Count > 0 || raw.Length == 0 ? stored : SanitiseCodes(DefaultList);
     }
 
     public void SetList(IEnumerable<string> codes) =>
-        Preferences.Set(ListKey, string.Join(",", codes));
+        _prefs.Set(ListKey, string.Join(",", codes));
 
     private static List<string> SanitiseCodes(string raw) =>
         raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -54,26 +69,31 @@ public class PreferencesStorage
     /// </summary>
     public decimal GetHomeAmount()
     {
-        var raw = Preferences.Get(AmountKey, "1");
+        var raw = _prefs.Get(AmountKey, "1");
         return decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v)
-               && v >= 0m && v <= Fmt.MaxAmount
+               && v >= 0m && v <= MaxHomeAmount
             ? v
             : 1m;
     }
 
     public void SetHomeAmount(decimal amount) =>
-        Preferences.Set(AmountKey, amount.ToString(CultureInfo.InvariantCulture));
+        _prefs.Set(AmountKey, amount.ToString(CultureInfo.InvariantCulture));
 
     // ---- offline rate cache ----------------------------------------------------------------
 
+    /// <summary>
+    /// The stored form of a <see cref="RateTable"/>. <c>Home</c> is always the table's base today;
+    /// versions that stored rates against the user's own home currency wrote that code instead.
+    /// </summary>
     private sealed record CachedRates(string Home, DateOnly Date, Dictionary<string, decimal> Rates);
 
     /// <summary>Stores the most recent successful fetch so a cold start with no network still works.</summary>
-    public void SetCachedRates(string home, DateOnly date, Dictionary<string, decimal> rates)
+    public void SetCachedRates(RateTable table)
     {
         try
         {
-            Preferences.Set(RatesKey, JsonSerializer.Serialize(new CachedRates(home, date, rates)));
+            _prefs.Set(RatesKey, JsonSerializer.Serialize(
+                new CachedRates(RateTable.Base, table.Date, new(table.Rates))));
         }
         catch (Exception)
         {
@@ -81,18 +101,18 @@ public class PreferencesStorage
         }
     }
 
-    /// <summary>Returns the cached rates if they were stored for this same home currency.</summary>
-    public (Dictionary<string, decimal> Rates, DateOnly Date)? GetCachedRates(string home)
+    /// <summary>Returns the last stored rates, or null when there are none that can be used.</summary>
+    public RateTable? GetCachedRates()
     {
-        var raw = Preferences.Get(RatesKey, "");
+        var raw = _prefs.Get(RatesKey, "");
         if (string.IsNullOrEmpty(raw)) return null;
 
         try
         {
             var cached = JsonSerializer.Deserialize<CachedRates>(raw);
-            if (cached is null || cached.Rates.Count == 0) return null;
-            if (!string.Equals(cached.Home, home, StringComparison.Ordinal)) return null;
-            return (cached.Rates, cached.Date);
+            return cached is { Home: RateTable.Base, Rates.Count: > 0 }
+                ? new RateTable(cached.Date, cached.Rates)
+                : null;
         }
         catch (JsonException)
         {

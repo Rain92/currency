@@ -30,8 +30,10 @@
     --shadow-2: 0 10px 30px rgba(0, 0, 0, .45);
     --shadow-3: 0 18px 50px rgba(0, 0, 0, .55);
 
-    --safe-t: env(safe-area-inset-top, 0px);
-    --safe-b: env(safe-area-inset-bottom, 0px);
+    /* WebViews before 136 or so report no insets for the system bars, so SystemBarInsets.cs sets
+       --bar-t and --bar-b as well. Both mean the same thing: take whichever is there. */
+    --safe-t: max(env(safe-area-inset-top, 0px), var(--bar-t, 0px));
+    --safe-b: max(env(safe-area-inset-bottom, 0px), var(--bar-b, 0px));
 
     /* The keypad's height is derived rather than measured: the list has to reserve exactly as
        much room at the bottom as the keys take, and 82px is the strip, the gaps and the padding
@@ -96,7 +98,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding: calc(var(--safe-t) + 16px) 2px 12px;
+    /* Out to the edges of the screen, or the glow behind it stays visible as a stripe on each side. */
+    margin: 0 -14px;
+    padding: calc(var(--safe-t) + 16px) 16px 12px;
     background: linear-gradient(180deg, var(--bg) 62%, rgba(11, 18, 32, .82) 84%, rgba(11, 18, 32, 0));
     backdrop-filter: blur(8px);
 }
@@ -361,8 +365,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* The amount reads as a value, not a form field — the box only hints while it is being typed.
    It is a button, not an input: the keypad below supplies every digit. */
 .amount {
-    flex: 0 1 auto;
-    width: 118px;
+    /* Takes the room it needs; the name beside it is what gives way. */
+    flex: 0 0 auto;
     min-width: 80px;
     padding: 6px 2px;
     background: transparent;
@@ -377,10 +381,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
     letter-spacing: -.2px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     transition: border-color .15s, color .15s;
 }
+.amount.is-long { font-size: 16.5px; }
+.amount.is-longer { font-size: 12.5px; letter-spacing: -.3px; }
 .amount:focus { outline: none; }
 .amount.is-active {
     color: var(--accent);

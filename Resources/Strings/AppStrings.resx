@@ -50,9 +50,6 @@
   <data name="Retry" xml:space="preserve">
     <value>Retry</value>
   </data>
-  <data name="OfflineSavedRates" xml:space="preserve">
-    <value>Offline — showing saved rates.</value>
-  </data>
   <data name="RatesStamp" xml:space="preserve">
     <value>rates {0}</value>
   </data>
@@ -143,9 +140,6 @@
   <data name="ErrNoHistoryForCurrency" xml:space="preserve">
     <value>No history published for that currency.</value>
   </data>
-  <data name="ErrCannotPrice" xml:space="preserve">
-    <value>The rate service could not price that currency.</value>
-  </data>
   <data name="ErrNoRates" xml:space="preserve">
     <value>The rate service returned no rates.</value>
   </data>
@@ -187,5 +181,42 @@
   </data>
   <data name="KeypadInvalid" xml:space="preserve">
     <value>not a valid amount</value>
+  </data>
+  <data name="LanguageCode" xml:space="preserve">
+    <value>en</value>
+    <comment>The language of this file. Dates are formatted in it.</comment>
+  </data>
+  <data name="DateFormat" xml:space="preserve">
+    <value>d MMM yyyy</value>
+    <comment>.NET date format, e.g. 28 Dec 2026</comment>
+  </data>
+  <data name="DayMonthFormat" xml:space="preserve">
+    <value>d MMM</value>
+    <comment>.NET date format, e.g. 28 Dec</comment>
+  </data>
+  <data name="RangeMonths" xml:space="preserve">
+    <value>{0}M</value>
+    <comment>Chart range button, as short as possible</comment>
+  </data>
+  <data name="RangeYears" xml:space="preserve">
+    <value>{0}Y</value>
+    <comment>Chart range button, as short as possible</comment>
+  </data>
+  <data name="RangeMax" xml:space="preserve">
+    <value>MAX</value>
+    <comment>Chart range button: everything there is</comment>
+  </data>
+  <data name="RateNotLoaded" xml:space="preserve">
+    <value>Rate not loaded yet</value>
+  </data>
+  <data name="ShowingSavedRates" xml:space="preserve">
+    <value>{0} Showing saved rates.</value>
+    <comment>{0} is one of the Err… sentences</comment>
+  </data>
+  <data name="UnhandledError" xml:space="preserve">
+    <value>Something went wrong.</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Reload</value>
   </data>
 </root>

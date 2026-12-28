@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_label">Currency</string>
+    <!-- Must match LanguageCode in AppStrings*.resx. Tells the app which translation Android chose. -->
+    <string name="language_code">en</string>
+</resources>

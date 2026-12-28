@@ -22,9 +22,9 @@
 
     @if (EditMode && !Entry.IsHome)
     {
-        <button type="button" class="info info-action" @onclick="OnMakeHome">
+        <button type="button" class="info info-action" disabled="@(!Entry.RateAvailable)" @onclick="OnMakeHome">
             <span class="name">@Entry.Info.Name</span>
-            <span class="sub">@Entry.Code · @AppStrings.TapToSetHome</span>
+            <span class="sub">@Entry.Code · @(Entry.RateAvailable ? AppStrings.TapToSetHome : NoRateText)</span>
         </button>
 
         <button type="button" class="icon-btn danger" @onclick="OnRemove"
@@ -42,7 +42,7 @@
             }
             else if (!Entry.RateAvailable)
             {
-                <span class="sub sub-warn">@AppStrings.NoRatePublished</span>
+                <span class="sub sub-warn">@NoRateText</span>
             }
             else
             {
