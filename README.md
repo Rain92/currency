@@ -36,8 +36,15 @@ the published rate can be far from the one you actually get.
 
 ## Install
 
-There is no ready-made download yet, so you have to build the app yourself. It needs Android 7 or newer on
-a 64-bit ARM phone, which is practically every phone since 2019.
+### ➜ [Download the APK](https://github.com/Rain92/currency/releases/latest)
+
+Open the downloaded file on your phone. Android asks once whether your browser may install apps; that is
+normal for anything that does not come from the Play Store. The app needs Android 7 or newer on a 64-bit
+ARM phone, which is practically every phone since 2019.
+
+The only thing it asks for is internet access, to fetch the rates.
+
+### Build it yourself
 
 You need the [.NET 11 SDK](https://dotnet.microsoft.com/download), the Android SDK (platform 37) and a JDK
 (21 works, 27 is too new).
@@ -53,8 +60,11 @@ dotnet build CurrencyConverter.csproj -c Release
 Connect the phone with USB debugging switched on, and install it:
 
 ```sh
-adb install -r bin/Release/net11.0-android/com.companyname.currencyconverter-Signed.apk
+adb install -r bin/Release/net11.0-android/com.rain92.currency-Signed.apk
 ```
+
+An app you build yourself is signed with your own key. To switch between it and the download, uninstall
+the other one first.
 
 For an Intel emulator, add `-p:RuntimeIdentifiers=android-x64` to the build.
 
@@ -97,8 +107,9 @@ For French, for example:
 
 The tests check that no text is missing.
 
-## Credits
+## Licence
 
-The flags are from [flag-icons](https://github.com/lipis/flag-icons) (MIT), the currency names from
+[GPL-3.0](LICENSE). Some parts have licences of their own: the flags are from
+[flag-icons](https://github.com/lipis/flag-icons) (MIT), the currency names from
 [Unicode CLDR](https://cldr.unicode.org), and the font is
 [Open Sans](https://fonts.google.com/specimen/Open+Sans).

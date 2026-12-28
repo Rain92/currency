@@ -35,7 +35,7 @@
         <ApplicationTitle>Currency</ApplicationTitle>
 
         <!-- App Identifier -->
-        <ApplicationId>com.companyname.currencyconverter</ApplicationId>
+        <ApplicationId>com.rain92.currency</ApplicationId>
 
         <!-- Versions -->
         <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
