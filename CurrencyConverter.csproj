@@ -1,7 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
     <PropertyGroup>
-        <TargetFrameworks>net10.0-android</TargetFrameworks>
+        <TargetFrameworks>net11.0-android</TargetFrameworks>
         <!-- To also build for iOS/macOS/Windows, restore the relevant MAUI workloads and add those targets here. -->
         <!-- Uncomment to also build the tizen app. You will need to install tizen by following this: https://github.com/Samsung/Tizen.NET -->
         <!-- <TargetFrameworks>$(TargetFrameworks);net9.0-tizen</TargetFrameworks> -->
@@ -21,14 +21,17 @@
         <EnableDefaultCssItems>false</EnableDefaultCssItems>
         <Nullable>enable</Nullable>
 
-        <!-- Latest stable MAUI. The installed workload manifest pins 10.0.20; naming the version
-             explicitly takes the newer servicing release from NuGet. -->
-        <MauiVersion>10.0.90</MauiVersion>
+        <!-- The project sits at the root of the repository, next to folders that are not part of it. -->
+        <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;tools/**;docs/**</DefaultItemExcludes>
+
+        <!-- Latest stable MAUI. The workload manifest pins 11.0.0; naming the version explicitly
+             takes the newer servicing release from NuGet. -->
+        <MauiVersion>11.0.20</MauiVersion>
 
         <!-- Display name -->
         <!-- Launcher label. "Currency" matches the in-app title and reads better under an icon
-             than the CamelCase project name. The ApplicationId is untouched, so this is only a
-             display change — no reinstall, no data loss. -->
+             than the CamelCase project name. On Android the label comes from
+             Platforms/Android/Resources/values*/strings.xml, which can be translated. -->
         <ApplicationTitle>Currency</ApplicationTitle>
 
         <!-- App Identifier -->
@@ -62,18 +65,11 @@
         <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
     </PropertyGroup>
 
-    <!--
-        AOT for Release. The assemblies are compiled to native code at build time, so the first
-        screen is not paid for in JIT warm-up. Profiled AOT - the default as soon as
-        RunAOTCompilation is on - limits that to the methods on the recorded startup path, which
-        costs a few MB rather than doubling the APK; -p:AndroidEnableProfiledAot=false compiles
-        everything, if steady-state speed is worth the size.
-
-        Debug stays JIT: AOT there would re-compile the world on every incremental build, and the
-        JIT is what hot reload needs.
-    -->
-    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-        <RunAOTCompilation>true</RunAOTCompilation>
+    <PropertyGroup>
+        <!-- Only the languages the app itself is translated into. The AndroidX libraries bring dozens
+             more, and Android would take those as support for, say, French: someone with French first
+             and German second would then get English. Add new translations here, too. -->
+        <AndroidAapt2LinkExtraArgs>-c en,de</AndroidAapt2LinkExtraArgs>
     </PropertyGroup>
 
     <!--
@@ -131,7 +127,8 @@
         <!--
             Strongly-typed resources without an extra package: the SDK generates an AppStrings
             class backed by a ResourceManager, which resolves against CultureInfo.CurrentUICulture.
-            AppStrings.de.resx is compiled into a `de` satellite assembly automatically.
+            The .de.resx files are compiled into a `de` satellite assembly automatically.
+            CurrencyNames.resx needs no class: CurrencyCatalog looks the names up by code.
         -->
         <EmbeddedResource Update="Resources\Strings\AppStrings.resx">
             <Generator>MSBuild:Compile</Generator>
@@ -145,7 +142,7 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
-        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.10" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
     </ItemGroup>
 
 </Project>

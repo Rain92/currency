@@ -1,7 +1,6 @@
 {
-  "//": "MAUI 10 needs the .NET 10 SDK. On this machine that is the system install at /usr/share/dotnet (use `dotnet`, not ~/.dotnet/dotnet, which is 9.0.316).",
   "sdk": {
-    "version": "10.0.100",
+    "version": "11.0.100",
     "rollForward": "latestFeature"
   }
 }
