@@ -1,0 +1,68 @@
+@* Tapping the backdrop closes the sheet; the sheet itself swallows the click. *@
+<div class="sheet-overlay" @onclick="OnClose">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chartTitle"
+         tabindex="-1" @ref="sheet" @onclick:stopPropagation="true" @onkeydown="HandleKeyDown">
+
+        <header class="sheet-head">
+            <div class="chart-head-flag">
+                <img class="flag" src="@Info.FlagSrc" alt="" width="34" height="26" />
+                <div>
+                    <h2 class="sheet-title" id="chartTitle">@Info.Name</h2>
+                    <div class="sheet-sub">@string.Format(AppStrings.PerUnit, Info.Code, HomeCode)</div>
+                </div>
+            </div>
+            <button type="button" class="icon-btn" @onclick="OnClose" aria-label="@AppStrings.CloseChart">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-close" /></svg>
+            </button>
+        </header>
+
+        <div class="chart-sheet-body">
+            <div class="ranges">
+                @foreach (var r in Ranges)
+                {
+                    <button type="button" class="@RangeClass(r.Key)" disabled="@chartLoading"
+                            @onclick="@(() => SelectRange(r.Key))">@r.Label</button>
+                }
+            </div>
+
+            @if (chartError is not null)
+            {
+                <div class="banner banner-error" role="alert">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-warn" /></svg>
+                    <span>@chartError</span>
+                </div>
+            }
+            else if (chartLoading)
+            {
+                <div class="state" role="status">
+                    <span class="dots"><i></i><i></i><i></i></span>
+                    @AppStrings.LoadingHistory
+                </div>
+            }
+            else if (values.Length < 2)
+            {
+                <div class="state">@AppStrings.NoDataForRange</div>
+            }
+            else
+            {
+                @* The readout spans are rendered empty and filled by chart.js, so Blazor's diff
+                   never fights the scrubber over their contents. *@
+                <div class="chart-interactive" @ref="chartArea">
+                    <div class="readout" aria-hidden="true">
+                        <span class="readout-date" data-readout-date></span>
+                        <span class="readout-value" data-readout-value></span>
+                    </div>
+                    <div class="chart-wrap" data-chart-wrap tabindex="0"
+                         aria-label="@AppStrings.ChartInspectHint">@((MarkupString)svg)</div>
+                </div>
+
+                <div class="stats">
+                    <div><span>@AppStrings.StatLatest</span><b>@Fmt.Rate(values[^1])</b></div>
+                    <div><span>@AppStrings.StatMin</span><b>@Fmt.Rate(values.Min())</b></div>
+                    <div><span>@AppStrings.StatMax</span><b>@Fmt.Rate(values.Max())</b></div>
+                    <div><span>@AppStrings.StatChange</span><b class="@ChangeClass">@ChangeSign@ChangeText</b></div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

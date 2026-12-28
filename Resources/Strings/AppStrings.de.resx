@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata"><xsd:complexType><xsd:sequence><xsd:element name="value" type="xsd:string" minOccurs="0" /></xsd:sequence><xsd:attribute name="name" use="required" type="xsd:string" /><xsd:attribute name="type" type="xsd:string" /><xsd:attribute name="mimetype" type="xsd:string" /><xsd:attribute ref="xml:space" /></xsd:complexType></xsd:element>
+          <xsd:element name="assembly"><xsd:complexType><xsd:attribute name="alias" type="xsd:string" /><xsd:attribute name="name" type="xsd:string" /></xsd:complexType></xsd:element>
+          <xsd:element name="data"><xsd:complexType><xsd:sequence><xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" /><xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" /></xsd:sequence><xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" /><xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" /><xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" /><xsd:attribute ref="xml:space" /></xsd:complexType></xsd:element>
+          <xsd:element name="resheader"><xsd:complexType><xsd:sequence><xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" /></xsd:sequence><xsd:attribute name="name" type="xsd:string" use="required" /></xsd:complexType></xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>Währung</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Bearbeiten</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Fertig</value>
+  </data>
+  <data name="AddCurrency" xml:space="preserve">
+    <value>Währung hinzufügen</value>
+  </data>
+  <data name="EditHint" xml:space="preserve">
+    <value>Zum Sortieren ziehen, zum Festlegen als Basiswährung antippen.</value>
+  </data>
+  <data name="HomeBadge" xml:space="preserve">
+    <value>Basis</value>
+  </data>
+  <data name="TapToSetHome" xml:space="preserve">
+    <value>Antippen als Basis</value>
+  </data>
+  <data name="NoRatePublished" xml:space="preserve">
+    <value>Kein Kurs veröffentlicht</value>
+  </data>
+  <data name="LoadingRates" xml:space="preserve">
+    <value>Kurse werden geladen…</value>
+  </data>
+  <data name="LoadingHistory" xml:space="preserve">
+    <value>Verlauf wird geladen…</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Erneut versuchen</value>
+  </data>
+  <data name="OfflineSavedRates" xml:space="preserve">
+    <value>Offline — gespeicherte Kurse werden angezeigt.</value>
+  </data>
+  <data name="RatesStamp" xml:space="preserve">
+    <value>Kurse {0}</value>
+  </data>
+  <data name="SavedStamp" xml:space="preserve">
+    <value>gespeichert {0}</value>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Name oder Code suchen</value>
+  </data>
+  <data name="SearchLabel" xml:space="preserve">
+    <value>Währungen suchen</value>
+  </data>
+  <data name="ClearSearch" xml:space="preserve">
+    <value>Suche löschen</value>
+  </data>
+  <data name="NoMatch" xml:space="preserve">
+    <value>Keine Währung passt zu „{0}“.</value>
+  </data>
+  <data name="NoChartSuffix" xml:space="preserve">
+    <value> · kein Chart</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Schließen</value>
+  </data>
+  <data name="CloseChart" xml:space="preserve">
+    <value>Chart schließen</value>
+  </data>
+  <data name="RefreshRates" xml:space="preserve">
+    <value>Kurse aktualisieren</value>
+  </data>
+  <data name="AmountIn" xml:space="preserve">
+    <value>Betrag in {0}</value>
+  </data>
+  <data name="ShowHistoryFor" xml:space="preserve">
+    <value>Verlauf für {0} anzeigen</value>
+  </data>
+  <data name="RemoveCurrency" xml:space="preserve">
+    <value>{0} entfernen</value>
+  </data>
+  <data name="ReorderCurrency" xml:space="preserve">
+    <value>{0} verschieben</value>
+  </data>
+  <data name="PerUnit" xml:space="preserve">
+    <value>{0} pro 1 {1}</value>
+  </data>
+  <data name="RateLine" xml:space="preserve">
+    <value>1 {0} = {1} {2}</value>
+  </data>
+  <data name="StatLatest" xml:space="preserve">
+    <value>Aktuell</value>
+  </data>
+  <data name="StatMin" xml:space="preserve">
+    <value>Min</value>
+  </data>
+  <data name="StatMax" xml:space="preserve">
+    <value>Max</value>
+  </data>
+  <data name="StatChange" xml:space="preserve">
+    <value>Änderung</value>
+  </data>
+  <data name="NoDataForRange" xml:space="preserve">
+    <value>Für diesen Zeitraum liegen keine Daten vor.</value>
+  </data>
+  <data name="ChartAriaLabel" xml:space="preserve">
+    <value>{0} pro 1 {1}, {2}</value>
+  </data>
+  <data name="ErrNoConnection" xml:space="preserve">
+    <value>Keine Verbindung zum Kursdienst.</value>
+  </data>
+  <data name="ErrUnavailable" xml:space="preserve">
+    <value>Der Kursdienst ist derzeit nicht erreichbar ({0}).</value>
+  </data>
+  <data name="ErrTooSlow" xml:space="preserve">
+    <value>Der Kursdienst hat zu lange gebraucht.</value>
+  </data>
+  <data name="ErrBadPayload" xml:space="preserve">
+    <value>Der Kursdienst hat unerwartete Daten geliefert.</value>
+  </data>
+  <data name="ErrEmpty" xml:space="preserve">
+    <value>Der Kursdienst hat eine leere Antwort geliefert.</value>
+  </data>
+  <data name="ErrNoRatesForRange" xml:space="preserve">
+    <value>Für diese Währung oder diesen Zeitraum sind keine Kurse veröffentlicht.</value>
+  </data>
+  <data name="ErrNoHistoryForPair" xml:space="preserve">
+    <value>Für dieses Währungspaar ist kein Verlauf verfügbar.</value>
+  </data>
+  <data name="ErrNoHistoryForCurrency" xml:space="preserve">
+    <value>Für diese Währung ist kein Verlauf verfügbar.</value>
+  </data>
+  <data name="ErrCannotPrice" xml:space="preserve">
+    <value>Der Kursdienst konnte diese Währung nicht bewerten.</value>
+  </data>
+  <data name="ErrNoRates" xml:space="preserve">
+    <value>Der Kursdienst hat keine Kurse geliefert.</value>
+  </data>
+  <data name="ErrGeneric" xml:space="preserve">
+    <value>Beim Laden der Kurse ist ein Fehler aufgetreten.</value>
+  </data>
+  <data name="ErrLoadHistory" xml:space="preserve">
+    <value>Der Verlauf konnte nicht geladen werden.</value>
+  </data>
+  <data name="ErrAmountTooLarge" xml:space="preserve">
+    <value>Dieser Betrag ist zu groß zum Umrechnen.</value>
+  </data>
+  <data name="ChartInspectHint" xml:space="preserve">
+    <value>Über den Chart ziehen oder die Pfeiltasten verwenden, um den Wert an einem Datum abzulesen.</value>
+  </data>
+  <data name="KeypadLabel" xml:space="preserve">
+    <value>Zahlenfeld</value>
+  </data>
+  <data name="KeypadDecimal" xml:space="preserve">
+    <value>Dezimaltrennzeichen</value>
+  </data>
+  <data name="KeypadBackspace" xml:space="preserve">
+    <value>Letztes Zeichen löschen</value>
+  </data>
+  <data name="KeypadClear" xml:space="preserve">
+    <value>Löschen</value>
+  </data>
+  <data name="KeypadAdd" xml:space="preserve">
+    <value>Plus</value>
+  </data>
+  <data name="KeypadSubtract" xml:space="preserve">
+    <value>Minus</value>
+  </data>
+  <data name="KeypadMultiply" xml:space="preserve">
+    <value>Mal</value>
+  </data>
+  <data name="KeypadDivide" xml:space="preserve">
+    <value>Geteilt durch</value>
+  </data>
+  <data name="KeypadInvalid" xml:space="preserve">
+    <value>kein gültiger Betrag</value>
+  </data>
+</root>

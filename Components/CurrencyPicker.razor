@@ -1,0 +1,48 @@
+@* Full-height sheet for choosing a currency out of ~150, so it has to be searchable. *@
+<div class="sheet-overlay" @onclick="OnClose">
+    <div class="sheet sheet-tall" role="dialog" aria-modal="true" aria-labelledby="pickerTitle"
+         tabindex="-1" @onclick:stopPropagation="true" @onkeydown="HandleKeyDown">
+
+        <header class="sheet-head">
+            <h2 class="sheet-title" id="pickerTitle">@Title</h2>
+            <button type="button" class="icon-btn" @onclick="OnClose" aria-label="@AppStrings.Close">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-close" /></svg>
+            </button>
+        </header>
+
+        <div class="search">
+            <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-search" /></svg>
+            <input class="search-input" type="search" inputmode="search" autocomplete="off"
+                   placeholder="@AppStrings.SearchPlaceholder" aria-label="@AppStrings.SearchLabel"
+                   @ref="searchBox" value="@query" @oninput="HandleQuery" />
+            @if (!string.IsNullOrEmpty(query))
+            {
+                <button type="button" class="search-clear" @onclick="ClearQuery" aria-label="@AppStrings.ClearSearch">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-close" /></svg>
+                </button>
+            }
+        </div>
+
+        <div class="picker-list">
+            @if (!Results.Any())
+            {
+                <div class="state">@string.Format(AppStrings.NoMatch, query)</div>
+            }
+            else
+            {
+                @foreach (var c in Results)
+                {
+                    <button type="button" class="picker-row" @key="c.Code" @onclick="@(() => Choose(c.Code))">
+                        <img class="flag" src="@c.FlagSrc" alt="" loading="lazy" decoding="async"
+                             width="34" height="26" />
+                        <span class="picker-info">
+                            <span class="name">@c.Name</span>
+                            <span class="sub">@c.Code@(c.HasAnyHistory ? "" : AppStrings.NoChartSuffix)</span>
+                        </span>
+                        <svg class="picker-add" viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-plus" /></svg>
+                    </button>
+                }
+            }
+        </div>
+    </div>
+</div>

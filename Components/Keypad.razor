@@ -1,0 +1,42 @@
+@* The app's own number pad, fixed to the bottom of the screen while a row is being typed into.
+
+   It replaces the Android keyboard rather than configuring it: an app can ask for a numeric IME
+   but not lay one out, and the system pad brings both separators, a keyboard switcher and no way
+   to do arithmetic. This one carries exactly the keys an amount needs — digits, the device's own
+   decimal separator, the four operators, and a key to put it away. *@
+<div class="keypad" role="group" aria-label="@AppStrings.KeypadLabel">
+
+    @* What the keys have built so far. The row itself shows the running total; this shows the
+       arithmetic behind it, which would never fit in the row. *@
+    <div class="keypad-strip @(Invalid ? "is-error" : "")">
+        <span class="keypad-code">@Code</span>
+        <span class="keypad-expr">
+            @Expression
+            @if (Invalid)
+            {
+                <em class="keypad-warn">@AppStrings.KeypadInvalid</em>
+            }
+            else if (Result.Length > 0)
+            {
+                <span class="keypad-result">= @Result</span>
+            }
+        </span>
+    </div>
+
+    <div class="keys">
+        @foreach (var k in layout)
+        {
+            <button type="button" class="key @k.Class" aria-label="@k.Label"
+                    @onclick="@(() => OnKey.InvokeAsync(k.Value))">
+                @if (k.Icon is not null)
+                {
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><use href="@k.Icon" /></svg>
+                }
+                else
+                {
+                    @k.Glyph
+                }
+            </button>
+        }
+    </div>
+</div>

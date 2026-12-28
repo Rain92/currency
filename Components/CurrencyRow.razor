@@ -1,0 +1,81 @@
+@* One currency line. The trailing slot swaps with the mode: chart in view mode, drag handle and
+   remove in edit mode — which is what stops the two actions crowding each other. *@
+@* data-row marks the draggable rows only: the home row is pinned to the top, and reorder.js
+   indexes what it finds, so including it here would shift every index by one. *@
+<div class="@RowClass" data-row="@(Entry.IsHome ? null : Entry.Code)">
+
+    @if (EditMode)
+    {
+        if (Entry.IsHome)
+        {
+            <span class="grip-spacer" aria-hidden="true"></span>
+        }
+        else
+        {
+            <button type="button" class="grip" data-handle aria-label="@string.Format(AppStrings.ReorderCurrency, Entry.Info.Name)">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-grip" /></svg>
+            </button>
+        }
+    }
+
+    <img class="flag" src="@Entry.Info.FlagSrc" alt="" loading="lazy" decoding="async" width="34" height="26" />
+
+    @if (EditMode && !Entry.IsHome)
+    {
+        <button type="button" class="info info-action" @onclick="OnMakeHome">
+            <span class="name">@Entry.Info.Name</span>
+            <span class="sub">@Entry.Code · @AppStrings.TapToSetHome</span>
+        </button>
+
+        <button type="button" class="icon-btn danger" @onclick="OnRemove"
+                aria-label="@string.Format(AppStrings.RemoveCurrency, Entry.Info.Name)">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-close" /></svg>
+        </button>
+    }
+    else
+    {
+        <div class="info">
+            <span class="name">@Entry.Info.Name</span>
+            @if (Entry.IsHome)
+            {
+                <span class="sub"><span class="pill">@AppStrings.HomeBadge</span> @Entry.Code</span>
+            }
+            else if (!Entry.RateAvailable)
+            {
+                <span class="sub sub-warn">@AppStrings.NoRatePublished</span>
+            }
+            else
+            {
+                <span class="sub">@string.Format(AppStrings.RateLine, HomeCode, Fmt.Rate(Entry.Rate), Entry.Code)</span>
+            }
+        </div>
+
+        @if (!EditMode)
+        {
+            @* A button, not an input: every digit comes from the app's own keypad, so there is no
+               text field for Android to open its keyboard over — and nothing to parse back. *@
+            @if (Entry.CanEdit)
+            {
+                <button type="button" class="@AmountClass" aria-label="@AmountLabel" @onclick="OnAmountTap">
+                    @Entry.AmountText
+                </button>
+            }
+            else
+            {
+                <span class="amount is-muted" aria-hidden="true">@Entry.AmountText</span>
+            }
+
+            @if (ChartAvailable)
+            {
+                <button type="button" class="icon-btn chart-btn" @onclick="OnShowChart"
+                        aria-label="@string.Format(AppStrings.ShowHistoryFor, Entry.Info.Name)">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-chart" /></svg>
+                </button>
+            }
+            else
+            {
+                <span class="icon-btn-spacer" aria-hidden="true"></span>
+            }
+        }
+    }
+</div>

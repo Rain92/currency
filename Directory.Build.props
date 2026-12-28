@@ -1,0 +1,31 @@
+<Project>
+
+    <!--
+        Makes a plain `dotnet build` (and Rider's Build button) work without the caller having to
+        re-type -p:AndroidSdkDirectory=... -p:JavaSdkDirectory=... on every invocation.
+
+        Resolution order per path: an explicit -p: override wins, then the standard environment
+        variables, then the known-good locations on this machine. MSBuild exposes environment
+        variables as properties, which is why $(ANDROID_HOME) / $(JAVA_HOME) / $(HOME) work here.
+
+        The JDK fallbacks matter: the default `java` on PATH is OpenJDK 26, which the Android SDK
+        rejects outright (error XA0030). Without a fallback a build started from a shell that has
+        no JAVA_HOME picks up 26 and fails. JDK 21 is listed first because .NET 10 Android
+        requires it - JDK 17 was only sufficient for .NET 9.
+    -->
+
+    <PropertyGroup>
+        <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And '$(ANDROID_HOME)' != '' And Exists('$(ANDROID_HOME)')">$(ANDROID_HOME)</AndroidSdkDirectory>
+        <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And '$(ANDROID_SDK_ROOT)' != '' And Exists('$(ANDROID_SDK_ROOT)')">$(ANDROID_SDK_ROOT)</AndroidSdkDirectory>
+        <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And Exists('$(HOME)/opt/Android/Sdk')">$(HOME)/opt/Android/Sdk</AndroidSdkDirectory>
+        <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And Exists('$(HOME)/Android/Sdk')">$(HOME)/Android/Sdk</AndroidSdkDirectory>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And '$(JAVA_HOME)' != '' And Exists('$(JAVA_HOME)/bin/javac')">$(JAVA_HOME)</JavaSdkDirectory>
+        <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And Exists('/usr/lib/jvm/java-21-openjdk/bin/javac')">/usr/lib/jvm/java-21-openjdk</JavaSdkDirectory>
+        <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And Exists('$(HOME)/opt/jdk21/bin/javac')">$(HOME)/opt/jdk21</JavaSdkDirectory>
+        <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And Exists('$(HOME)/opt/jdk17/bin/javac')">$(HOME)/opt/jdk17</JavaSdkDirectory>
+    </PropertyGroup>
+
+</Project>

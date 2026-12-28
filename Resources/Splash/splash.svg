@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Splash mark. Drawn on transparency: MauiSplashScreen paints the background Color behind it,
+    and the launcher shows this centred at BaseSize. Same exchange mark as the app icon, sized a
+    little larger since nothing masks the splash.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+    <g fill="none" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+        <g stroke="#6ee7b7">
+            <path d="M110 209 L372 209" />
+            <path d="M319 156 L372 209 L319 262" />
+        </g>
+        <g stroke="#34d399">
+            <path d="M402 303 L140 303" />
+            <path d="M193 250 L140 303 L193 356" />
+        </g>
+    </g>
+</svg>

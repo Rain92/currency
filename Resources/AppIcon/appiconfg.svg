@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Adaptive-icon foreground layer: the two-way exchange mark.
+
+    The mark sits inside a circle of radius ~118 about the centre of the 512 canvas. Android's
+    adaptive mask can crop everything outside the central ~66%, so staying well inside keeps it
+    intact under every launcher shape, with breathing room under the circular mask.
+
+    The upper arrow is stroked twice — once thick in the background navy, then in emerald — so it
+    reads as passing *in front* of the lower one instead of the two greens merging where the
+    arrowheads cross.
+
+    Solid stroke colours, no gradients on strokes: Resizetizer's SVG rasteriser handles gradient
+    fills reliably but not gradient strokes. The two tones carry the depth instead.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+
+        <!-- lower arrow, pointing left -->
+        <g stroke="#34d399" stroke-width="36">
+            <path d="M370 293 L165 293" />
+            <path d="M206 252 L165 293 L206 334" />
+        </g>
+
+        <!-- upper arrow, pointing right: knockout pass, then the mark itself -->
+        <g stroke="#0e1a2c" stroke-width="56">
+            <path d="M142 219 L347 219" />
+            <path d="M306 178 L347 219 L306 260" />
+        </g>
+        <g stroke="#6ee7b7" stroke-width="36">
+            <path d="M142 219 L347 219" />
+            <path d="M306 178 L347 219 L306 260" />
+        </g>
+    </g>
+</svg>

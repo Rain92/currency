@@ -1,0 +1,151 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <PropertyGroup>
+        <TargetFrameworks>net10.0-android</TargetFrameworks>
+        <!-- To also build for iOS/macOS/Windows, restore the relevant MAUI workloads and add those targets here. -->
+        <!-- Uncomment to also build the tizen app. You will need to install tizen by following this: https://github.com/Samsung/Tizen.NET -->
+        <!-- <TargetFrameworks>$(TargetFrameworks);net9.0-tizen</TargetFrameworks> -->
+
+        <!-- Note for MacCatalyst:
+            The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
+            When specifying both architectures, use the plural <RuntimeIdentifiers> instead of the singular <RuntimeIdentifier>.
+            The Mac App Store will NOT accept apps with ONLY maccatalyst-arm64 indicated;
+            either BOTH runtimes must be indicated or ONLY macatalyst-x64. -->
+        <!-- For example: <RuntimeIdentifiers>maccatalyst-x64;maccatalyst-arm64</RuntimeIdentifiers> -->
+
+        <OutputType>Exe</OutputType>
+        <RootNamespace>CurrencyConverter</RootNamespace>
+        <UseMaui>true</UseMaui>
+        <SingleProject>true</SingleProject>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <EnableDefaultCssItems>false</EnableDefaultCssItems>
+        <Nullable>enable</Nullable>
+
+        <!-- Latest stable MAUI. The installed workload manifest pins 10.0.20; naming the version
+             explicitly takes the newer servicing release from NuGet. -->
+        <MauiVersion>10.0.90</MauiVersion>
+
+        <!-- Display name -->
+        <!-- Launcher label. "Currency" matches the in-app title and reads better under an icon
+             than the CamelCase project name. The ApplicationId is untouched, so this is only a
+             display change — no reinstall, no data loss. -->
+        <ApplicationTitle>Currency</ApplicationTitle>
+
+        <!-- App Identifier -->
+        <ApplicationId>com.companyname.currencyconverter</ApplicationId>
+
+        <!-- Versions -->
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+
+        <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
+        <WindowsPackageType>None</WindowsPackageType>
+
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+        <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'tizen'">6.5</SupportedOSPlatformVersion>
+
+    </PropertyGroup>
+
+    <!--
+        ARM only. arm64-v8a is the sole slice a real device runs: 64-bit native code has been
+        mandatory on Google Play since 2019, and every phone that satisfies API 24+ ships it.
+        Pinning it for all configurations (it used to be set only for sideload builds) keeps the
+        x86/x86_64 emulator slices out of every APK.
+
+        An Intel emulator therefore needs -p:RuntimeIdentifiers=android-x64 on the command line.
+    -->
+    <PropertyGroup>
+        <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    </PropertyGroup>
+
+    <!--
+        AOT for Release. The assemblies are compiled to native code at build time, so the first
+        screen is not paid for in JIT warm-up. Profiled AOT - the default as soon as
+        RunAOTCompilation is on - limits that to the methods on the recorded startup path, which
+        costs a few MB rather than doubling the APK; -p:AndroidEnableProfiledAot=false compiles
+        everything, if steady-state speed is worth the size.
+
+        Debug stays JIT: AOT there would re-compile the world on every incremental build, and the
+        JIT is what hot reload needs.
+    -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <RunAOTCompilation>true</RunAOTCompilation>
+    </PropertyGroup>
+
+    <!--
+        Deploy as an APK, not an App Bundle.
+
+        Release otherwise defaults to `aab`, and an .aab cannot be handed to `adb install`: the
+        Install target deploys it with bundletool, whose install-apks path runs
+        `adb uninstall` first. Every `-t:Run` was therefore a fresh install, and Android drops
+        an uninstalled app's data - so the home currency, currency list, order and amounts were
+        wiped on each deploy, which is precisely what this app promises to keep.
+
+        An APK installs with `adb install -r`, a real update that leaves the data alone. Build
+        the bundle to upload to Play with `dotnet build -c Release -p:StoreBundle=true`; nothing
+        else needs it.
+    -->
+    <PropertyGroup Condition="'$(StoreBundle)' != 'true'">
+        <AndroidPackageFormat>apk</AndroidPackageFormat>
+    </PropertyGroup>
+
+    <!--
+        Sideload builds: `dotnet build -p:SideloadApk=true`.
+
+        Embedding the assemblies makes the -Signed.apk self-contained, so it runs when copied to
+        a device instead of being deployed over ADB. Release already embeds them by default, so
+        forcing it unconditionally only affected Debug - where it disables fast deployment and
+        makes every incremental build re-pack and re-sign the whole package.
+
+        The same switch drops the managed debug symbols, the other half of what made the Debug
+        APK 119 MB back when it also carried both ABIs.
+    -->
+    <PropertyGroup Condition="'$(SideloadApk)' == 'true'">
+        <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+        <AndroidIncludeDebugSymbols>false</AndroidIncludeDebugSymbols>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- App Icon. Color is the fallback behind the adaptive background layer, so it matches
+             the darkest stop of appicon.svg rather than showing a seam on legacy launchers. -->
+        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0A1120" />
+
+        <!-- Splash Screen -->
+        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B1220" BaseSize="160,160" />
+
+        <!-- Images -->
+        <MauiImage Include="Resources\Images\*" />
+
+        <!-- Custom Fonts -->
+        <MauiFont Include="Resources\Fonts\*" />
+
+        <!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
+        <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!--
+            Strongly-typed resources without an extra package: the SDK generates an AppStrings
+            class backed by a ResourceManager, which resolves against CultureInfo.CurrentUICulture.
+            AppStrings.de.resx is compiled into a `de` satellite assembly automatically.
+        -->
+        <EmbeddedResource Update="Resources\Strings\AppStrings.resx">
+            <Generator>MSBuild:Compile</Generator>
+            <StronglyTypedFileName>$(IntermediateOutputPath)AppStrings.Designer.cs</StronglyTypedFileName>
+            <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+            <StronglyTypedNamespace>CurrencyConverter.Resources.Strings</StronglyTypedNamespace>
+            <StronglyTypedClassName>AppStrings</StronglyTypedClassName>
+        </EmbeddedResource>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.10" />
+    </ItemGroup>
+
+</Project>

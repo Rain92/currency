@@ -1,0 +1,102 @@
+@page "/"
+
+@* The keypad is fixed over the bottom of the screen, so the list needs room to scroll clear of it. *@
+<div class="screen @(amountEditor is not null ? "with-keypad" : "")">
+    <header class="topbar">
+        <h1 class="brand">@AppStrings.AppTitle</h1>
+
+        <div class="top-right">
+            <div class="top-actions">
+                <button type="button" class="icon-btn" @onclick="HandleRefreshAsync"
+                        disabled="@(busy || editMode)" aria-label="@AppStrings.RefreshRates">
+                    <svg class="@(busy ? "spin" : "")" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#ic-refresh" />
+                    </svg>
+                </button>
+                <button type="button" class="btn-ghost @(editMode ? "is-active" : "")"
+                        @onclick="ToggleEdit" disabled="@loading">
+                    @(editMode ? AppStrings.Done : AppStrings.Edit)
+                </button>
+            </div>
+            @if (!loading)
+            {
+                <span class="rates-stamp">@StampText</span>
+            }
+        </div>
+    </header>
+
+    @if (loading)
+    {
+        <div class="state" role="status">
+            <span class="dots"><i></i><i></i><i></i></span>
+            @AppStrings.LoadingRates
+        </div>
+    }
+    else
+    {
+        if (error is not null)
+        {
+            <div class="banner banner-error" role="alert">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-warn" /></svg>
+                <span>@error</span>
+                <button type="button" class="btn-link" disabled="@busy"
+                        @onclick="@(async () => await LoadAsync(false))">@AppStrings.Retry</button>
+            </div>
+        }
+        else if (notice is not null)
+        {
+            <div class="banner banner-notice" role="status">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-offline" /></svg>
+                <span>@notice</span>
+                <button type="button" class="btn-link" disabled="@busy"
+                        @onclick="@(async () => await LoadAsync(false))">@AppStrings.Retry</button>
+            </div>
+        }
+
+        @if (editMode)
+        {
+            <p class="hint">@AppStrings.EditHint</p>
+        }
+
+        <div class="currency-list @(editMode ? "editing" : "")" @ref="listRef">
+            @foreach (var e in entries)
+            {
+                <CurrencyRow @key="e.Code" Entry="@e" HomeCode="@homeCode" EditMode="@editMode"
+                             ChartAvailable="@ChartAvailableFor(e)"
+                             AmountEditing="@ReferenceEquals(e, amountRow)"
+                             AmountSelected="@(ReferenceEquals(e, amountRow) && amountEditor is { IsFresh: true })"
+                             OnAmountTap="@(() => BeginAmountEntry(e))"
+                             OnRemove="@(() => HandleRemove(e))"
+                             OnMakeHome="@(async () => await MakeHomeAsync(e.Code))"
+                             OnShowChart="@(() => HandleShowChart(e.Code))" />
+            }
+        </div>
+
+        @if (editMode)
+        {
+            <button type="button" class="btn-add" @onclick="@(() => pickerOpen = true)">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#ic-plus" /></svg>
+                @AppStrings.AddCurrency
+            </button>
+        }
+    }
+</div>
+
+@if (pickerOpen)
+{
+    <CurrencyPicker Exclude="@entries.Select(e => e.Code).ToHashSet()"
+                    OnPick="@HandlePick"
+                    OnClose="@(() => pickerOpen = false)" />
+}
+
+@if (chartCode is not null)
+{
+    <CurrencyChart CurrencyCode="@chartCode" HomeCode="@homeCode"
+                   OnClose="@(() => chartCode = null)" />
+}
+
+@if (amountEditor is not null && amountRow is not null)
+{
+    <Keypad Code="@amountRow.Code" Expression="@amountEditor.Expression"
+            Result="@EntryResult" Invalid="@EntryInvalid" OnKey="@HandleKey" />
+}
